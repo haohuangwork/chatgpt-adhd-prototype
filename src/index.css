@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens
+ * - Surfaces, layout shadows, radii: Reference A (ChatGPT_now_initialState, node 179:371)
+ * - Type scale + text colors: Reference B (OpenAI Apps in ChatGPT · Foundations)
+ * See docs/DESIGN_NOTES.md for the mapping and the contrast adjustments.
+ */
+@theme {
+  --font-sans: "SF Pro", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif;
+
+  /* Surfaces */
+  --color-rail: #f9f9f9;          /* A: sidebar container */
+  --color-canvas: #fcfcfc;        /* A: main content */
+  --color-surface: #ffffff;       /* B: background/primary — raised surfaces */
+  --color-surface-2: #f3f3f3;     /* B: background/tertiary — bubbles, tips, utility tray */
+  --color-surface-3: #e8e8e8;     /* B: background/secondary — pressed/hover */
+  --color-track: rgba(13, 13, 13, 0.04); /* A: segmented control track */
+  --color-hover: rgba(0, 0, 0, 0.05);     /* A: active rail item */
+  --color-row-hover: rgba(13, 13, 13, 0.04); /* refined Figma: section row hover */
+
+  /* Text */
+  --color-ink: #0d0d0d;           /* B: text/primary */
+  --color-ink-2: #5d5d5d;         /* B: text/secondary (6.4:1 on canvas) */
+  --color-ink-3: #8f8f8f;         /* B: text/tertiary — decorative only (3.2:1) */
+  --color-ink-placeholder: #737373; /* adjusted tertiary for placeholders (4.7:1) */
+
+  /* Lines */
+  --color-line: rgba(0, 0, 0, 0.1);
+  --color-line-soft: rgba(0, 0, 0, 0.06);
+  --color-line-card: rgba(13, 13, 13, 0.08); /* refined Figma: reply cards */
+  --color-line-strong: rgba(0, 0, 0, 0.22);
+
+  /* Accent */
+  --color-accent: #2c67c5;        /* A: send / voice button (5.5:1 on white) */
+  --color-accent-soft: #eaf1fc;
+  --color-highlight: #d6e4fb;     /* selected-passage anchor */
+
+  /* Type scale — B: Typography / Web */
+  --text-heading2: 24px;
+  --text-heading2--line-height: 28px;
+  --text-heading2--letter-spacing: -0.25px;
+  --text-heading2--font-weight: 600;
+  --text-heading3: 18px;
+  --text-heading3--line-height: 26px;
+  --text-heading3--letter-spacing: -0.45px;
+  --text-heading3--font-weight: 600;
+  --text-body: 16px;
+  --text-body--line-height: 26px;
+  --text-body--letter-spacing: -0.4px;
+  --text-body-sm: 14px;
+  --text-body-sm--line-height: 20px;
+  --text-body-sm--letter-spacing: -0.3px;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-caption--letter-spacing: -0.1px;
+
+  /* Radii */
+  --radius-composer: 28px;        /* A: composer */
+  --radius-card: 16px;
+  --radius-bubble: 18px;
+
+  /* Elevation — A */
+  --shadow-composer: 0 0 0 1px rgba(0, 0, 0, 0.04), 0 2px 8px 0 rgba(0, 0, 0, 0.04), 0 4px 80px 8px rgba(0, 0, 0, 0.02);
+  --shadow-canvas: 0 0 0 0.5px rgba(0, 0, 0, 0.04), 0 4px 16px 0 rgba(0, 0, 0, 0.05);
+  --shadow-thumb: 0 1px 6px 0 rgba(0, 0, 0, 0.05);
+  --shadow-float: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 6px 20px rgba(0, 0, 0, 0.12);
+
+  --animate-fade-in: fade-in 180ms ease-out;
+  --animate-slide-in: slide-in 200ms ease-out;
+  --animate-pulse-dot: pulse-dot 1.2s ease-in-out infinite;
+  --animate-orbit: orbit 1.1s linear infinite;
+  --animate-reveal: fade-in 320ms ease-out both;
+
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(3px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateX(12px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes orbit {
+    to { transform: rotate(360deg); }
+  }
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 0.35; transform: scale(0.85); }
+    50% { opacity: 1; transform: scale(1); }
+  }
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    background: var(--color-rail);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  ::selection { background: #c9dcfa; }
+  textarea, input { font: inherit; }
+  button:not(:disabled), [role="button"], label:has(input:not(:disabled)) { cursor: pointer; }
+}
+
+/* "Thinking" label: a soft highlight sweeps across the text while a response is prepared. */
+.thinking-shimmer {
+  background: linear-gradient(90deg, var(--color-ink-2) 0%, var(--color-ink-2) 35%, var(--color-ink) 50%, var(--color-ink-2) 65%, var(--color-ink-2) 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 2.2s linear infinite;
+}
+@keyframes shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -150% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thinking-shimmer { animation: none; background: none; color: var(--color-ink-2); }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
