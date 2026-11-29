@@ -1,34 +1,47 @@
-import { useEffect, useRef } from 'react'
-import { ArrowLeft, ArrowUpRight, Locate, MessageSquareQuote, X } from 'lucide-react'
-import { sideChatSuggestions } from '../../content/scenario'
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import { ArrowUp } from 'lucide-react'
 import { excerptKey, useConversation } from '../../state/store'
 import { ContentBlocks } from '../content/ContentBlocks'
-import { Composer } from '../chat/Composer'
 import { ThinkingIndicator } from '../chat/Messages'
 import { IconButton } from '../ui/IconButton'
-import { cx } from '../../lib/hooks'
+import { FigmaIcon } from '../ui/FigmaIcon'
+import { cx, useMediaQuery } from '../../lib/hooks'
+import sidebarIcon from '../../assets/figma/sidebar.svg'
+import closeIcon from '../../assets/figma/close-x.svg'
+import arrowCurvedRight from '../../assets/figma/arrow-curved-right.svg'
+import crossMd from '../../assets/figma/cross-md.svg'
+import composerPlus from '../../assets/figma/composer-plus.svg'
+import composerMic from '../../assets/figma/composer-mic.svg'
 
 /**
- * B3 — Ask in Context side chat.
- * Desktop: non-modal right-hand panel (~1/3 of the content area) beside the original response.
- * Narrow screens: modal full-height drawer with a visible "Back to reading" action.
- * Side-chat turns never get appended to the main conversation unless the student chooses
- * "Continue in main chat".
+ * Width of the floating card: 385px as in Figma (184:11670), 340px below 1440px wide to cover less of the
+ * reply. MainColumn uses the same value to slide the reply clear of the card.
+ */
+export function sideChatWidth(viewportWidth: number): number {
+  return Math.min(viewportWidth >= 1440 ? 385 : 340, viewportWidth - 32)
+}
+
+/**
+ * B3 — side chat (Figma 184:10913).
+ * Desktop: a floating card on the right of the canvas. It does not split the page or reflow the reply.
+ * Narrow screens (< 900px): a bottom sheet over a dimmed page, modal, closed with ✕, Esc or the backdrop.
+ * Side-chat turns stay out of the main conversation unless the student picks "Send it to main chat".
  */
 export function ContextPanel({ modal }: { modal: boolean }) {
-  const { state, actions, scrollRef } = useConversation()
+  const { state, actions } = useConversation()
   const { excerpt, threads, thinking } = state.context
+  useMediaQuery('(min-width: 1440px)') // re-render when crossing the width breakpoint
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
   const logRef = useRef<HTMLDivElement>(null)
   const thread = excerpt ? (threads[excerptKey(excerpt)] ?? []) : []
   const key = excerpt ? excerptKey(excerpt) : ''
 
-  // The student explicitly opened the panel, so move focus to its question field.
+  // The student explicitly opened the side chat, so move focus to its question field.
   useEffect(() => {
     inputRef.current?.focus({ preventScroll: true })
   }, [key])
 
-  // Keep the newest side-chat turn in view inside the panel (does not move the main response).
+  // Keep the newest side-chat turn in view inside the card (does not move the main reply).
   useEffect(() => {
     const el = logRef.current
     if (el) el.scrollTop = el.scrollHeight
@@ -36,24 +49,11 @@ export function ContextPanel({ modal }: { modal: boolean }) {
 
   if (!excerpt) return null
 
-  const jumpToPassage = () => {
-    const el = document.querySelector('[data-anchor-mark]') ?? document.querySelector(`[data-passage-id="${CSS.escape(excerpt.passageId)}"]`)
-    // Scroll only the conversation (scrollIntoView would also shift the outer app frame).
-    const sc = scrollRef.current
-    if (!el || !sc) return
-    const offset = el.getBoundingClientRect().top - sc.getBoundingClientRect().top
-    // Instant jump: a smooth scroll could still be running when the side chat closes and fight the
-    // reading-position restore. The highlighted passage shows where the jump landed.
-    sc.scrollTo({ top: sc.scrollTop + offset - sc.clientHeight / 2, behavior: 'instant' })
-  }
-  const passageVisible = typeof document !== 'undefined' && !!document.querySelector(`[data-passage-id="${CSS.escape(excerpt.passageId)}"]`)
-  const suggestions = sideChatSuggestions(excerpt.text)
-
-  return (
-    <aside
-      role={modal ? 'dialog' : 'complementary'}
+  const card = (
+    <section
+      role="dialog"
       aria-modal={modal || undefined}
-      aria-labelledby="context-title"
+      aria-labelledby="side-chat-title"
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation()
@@ -61,140 +61,161 @@ export function ContextPanel({ modal }: { modal: boolean }) {
         }
       }}
       className={cx(
-        'flex flex-col bg-canvas',
+        'pointer-events-auto flex flex-col overflow-hidden border border-line bg-surface',
         modal
-          ? 'fixed inset-0 z-40 animate-slide-in sm:left-auto sm:w-[min(460px,100%)] sm:border-l sm:border-line sm:shadow-float'
-          : 'w-[clamp(340px,33%,460px)] shrink-0 animate-slide-in p-3 pl-0',
+          ? 'h-[80dvh] w-full animate-sheet-up rounded-t-[28px] border-b-0 shadow-float'
+          : 'h-[min(520px,calc(100dvh-160px))] animate-slide-in rounded-[32px] shadow-[0_0_0_0.5px_rgba(0,0,0,0.04),0_4px_16px_rgba(0,0,0,0.1)]',
       )}
+      style={modal ? undefined : { width: sideChatWidth(window.innerWidth) }}
     >
-      <div className={cx('flex min-h-0 flex-1 flex-col bg-surface', modal ? '' : 'rounded-card border border-line shadow-canvas')}>
-        {/* Header */}
-        <div className="flex items-start gap-2 border-b border-line-soft px-4 pt-3 pb-3">
-          {modal && (
-            <button
-              type="button"
-              onClick={actions.closeContext}
-              className="-ml-2 inline-flex h-9 items-center gap-1 rounded-full px-2 text-body-sm font-semibold text-ink hover:bg-hover"
-            >
-              <ArrowLeft className="size-4" aria-hidden="true" />
-              Back to reading
-            </button>
-          )}
-          <div className={cx('min-w-0 flex-1', modal && 'sr-only')}>
-            <h2 id="context-title" className="flex items-center gap-2 text-heading3 text-ink">
-              <MessageSquareQuote className="size-[18px] text-ink-2" aria-hidden="true" />
-              Ask in Context
-            </h2>
-            <p className="text-caption text-ink-2">Side chat · stays separate from the main conversation</p>
-          </div>
-          {modal && <div className="flex-1" />}
-          <IconButton label="Close side chat and return to reading" onClick={actions.closeContext} className="-mr-1.5">
-            <X className="size-5" aria-hidden="true" />
+      {/* Header */}
+      <div className="border-b border-line-soft p-4">
+        {modal && <div aria-hidden="true" className="mx-auto -mt-2 mb-2 h-1 w-9 rounded-full bg-surface-3" />}
+        <div className="flex items-center gap-1">
+          <img src={sidebarIcon} alt="" aria-hidden="true" width={24} height={24} className="size-6 shrink-0" draggable={false} />
+          <h2 id="side-chat-title" className="min-w-0 flex-1 text-heading3 text-ink">
+            Side Chat
+          </h2>
+          <IconButton label="Close side chat and return to reading" onClick={actions.closeContext} className="text-ink">
+            <img src={closeIcon} alt="" aria-hidden="true" width={24} height={24} className="size-6" draggable={false} />
           </IconButton>
         </div>
+        <p className="text-caption text-ink-2">Stays separate from the main conversation</p>
+      </div>
 
-        {/* Source excerpt */}
-        <figure className="mx-4 mt-3 rounded-xl border-l-[3px] border-accent bg-accent-soft px-3.5 py-2.5">
-          <figcaption className="flex items-center justify-between gap-2 text-caption font-semibold tracking-wide text-ink-2 uppercase">
-            Selected from the response
-            {passageVisible && !modal && (
-              <button
-                type="button"
-                onClick={jumpToPassage}
-                className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-caption font-semibold tracking-normal text-accent normal-case hover:bg-surface"
-              >
-                <Locate className="size-3.5" aria-hidden="true" />
-                Show in response
-              </button>
-            )}
-          </figcaption>
-          <blockquote className="mt-1 line-clamp-5 text-body-sm text-ink">“{excerpt.text}”</blockquote>
-        </figure>
-
-        {/* Thread */}
-        <div ref={logRef} role="log" aria-label="Side chat messages" className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-          {thread.length === 0 && !thinking && (
-            <div className="flex flex-col gap-2">
-              <p className="text-body-sm text-ink-2">Ask anything about this passage. You can close this side chat at any time — your place in the response is kept.</p>
-              <ul className="flex flex-col items-start gap-1.5" aria-label="Suggested questions">
-                {suggestions.map((s) => (
-                  <li key={s}>
-                    <button
-                      type="button"
-                      onClick={() => actions.sendSide(s)}
-                      className="rounded-full border border-line bg-surface px-3 py-1.5 text-left text-body-sm text-ink hover:border-line-strong hover:bg-surface-2"
-                    >
-                      {s}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
+      {/* Thread */}
+      <div ref={logRef} role="log" aria-label="Side chat messages" className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        {/* Starts empty (design review): the student simply asks a follow-up in the composer below. */}
+        <div className="flex flex-col gap-4">
+          {thread.map((m) =>
+            m.role === 'user' ? (
+              <div key={m.id} className="ml-auto max-w-[85%] rounded-bubble bg-surface-2 px-3.5 py-2 text-body break-words text-ink">
+                <span className="sr-only">You asked: </span>
+                {m.text}
+              </div>
+            ) : (
+              <div key={m.id} className="flex animate-fade-in flex-col items-start gap-2">
+                <span className="sr-only">ChatGPT answered: </span>
+                <ContentBlocks blocks={m.blocks ?? []} scope={m.id} askable={false} />
+                {m.suggestion === 'moved' ? (
+                  <p className="text-caption text-ink-2">Sent to the main chat.</p>
+                ) : (
+                  <button type="button" onClick={() => actions.continueInMain(m.id, m.question ?? '')} className={CHIP}>
+                    Send it to main chat
+                  </button>
+                )}
+              </div>
+            ),
           )}
-          <div className="flex flex-col gap-4">
-            {thread.map((m) =>
-              m.role === 'user' ? (
-                <div key={m.id} className="ml-auto max-w-[85%] rounded-bubble bg-surface-2 px-3.5 py-2 text-body-sm break-words text-ink">
-                  <span className="sr-only">You asked: </span>
-                  {m.text}
-                </div>
-              ) : (
-                <div key={m.id} className="animate-fade-in">
-                  <span className="sr-only">ChatGPT answered: </span>
-                  <ContentBlocks blocks={m.blocks ?? []} scope={m.id} small askable={false} />
-                  {m.suggestion === 'shown' && (
-                    <div className="mt-3 rounded-xl border border-line bg-canvas px-3.5 py-3">
-                      <p className="text-body-sm text-ink">This sounds like a question about your whole assignment. Want to continue it in the main chat?</p>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onClick={() => actions.continueInMain(m.id, m.question ?? '')}
-                          className="inline-flex h-8 items-center gap-1 rounded-full bg-ink px-3 text-body-sm font-semibold text-white hover:bg-[#2b2b2b]"
-                        >
-                          Continue in main chat
-                          <ArrowUpRight className="size-4" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => actions.keepSuggestion(m.id)}
-                          className="inline-flex h-8 items-center rounded-full border border-line-strong px-3 text-body-sm font-semibold text-ink hover:bg-surface-2"
-                        >
-                          Keep it here
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                  {m.suggestion === 'moved' && <p className="mt-2 text-caption text-ink-2">Continued in the main chat.</p>}
-                </div>
-              ),
-            )}
-            {thinking && <ThinkingIndicator />}
-          </div>
-        </div>
-
-        {/* Composer */}
-        <div className="border-t border-line-soft px-3 pt-3 pb-3">
-          <Composer
-            id="side-composer-input"
-            variant="side"
-            label="Ask a question about the selected passage"
-            placeholder="Ask about this passage…"
-            onSend={actions.sendSide}
-            inputRef={inputRef}
-            hint="Press Enter to send. Press Escape to close the side chat and return to reading."
-          />
-          {!modal && (
-            <button
-              type="button"
-              onClick={actions.closeContext}
-              className="mt-2 inline-flex h-8 items-center gap-1 rounded-full px-2 text-body-sm font-semibold text-ink-2 hover:bg-hover hover:text-ink"
-            >
-              <ArrowLeft className="size-4" aria-hidden="true" />
-              Back to reading
-            </button>
-          )}
+          {thinking && <ThinkingIndicator />}
         </div>
       </div>
-    </aside>
+
+      {/* Composer with the quoted passage */}
+      <div className="p-4 pt-2">
+        <SideComposer key={key} quote={excerpt.text} onSend={actions.sendSide} inputRef={inputRef} />
+      </div>
+    </section>
+  )
+
+  if (modal)
+    return (
+      <div className="fixed inset-0 z-40 flex flex-col justify-end">
+        {/* Backdrop: tapping it closes the sheet (✕ and Esc do the same for keyboard users). */}
+        <div aria-hidden="true" onClick={actions.closeContext} className="absolute inset-0 animate-fade-in bg-black/30" />
+        <div className="relative">{card}</div>
+      </div>
+    )
+
+  return (
+    <div className="pointer-events-none fixed top-[52px] right-6 bottom-0 z-30 flex items-center">
+      {card}
+    </div>
+  )
+}
+
+const CHIP =
+  'rounded-full border border-line bg-surface px-3 py-2 text-left text-body-sm text-ink transition-colors hover:border-line-strong hover:bg-surface-2'
+
+/** Side-chat composer from Figma (184:11688): quote banner on top, then + / text / mic / send. */
+function SideComposer({ quote, onSend, inputRef }: { quote: string; onSend(text: string): void; inputRef: RefObject<HTMLTextAreaElement | null> }) {
+  const [value, setValue] = useState('')
+  const [showQuote, setShowQuote] = useState(true)
+  const hasText = value.trim().length > 0
+
+  const submit = () => {
+    if (!hasText) return
+    onSend(value)
+    setValue('')
+  }
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        submit()
+      }}
+      className="rounded-[28px] border border-[rgba(13,13,13,0.15)] bg-surface shadow-[0_4px_16px_rgba(0,0,0,0.05)] transition-colors focus-within:border-[#000000]"
+    >
+      {showQuote && (
+        <div className="px-1.5 pt-1.5">
+          <div className="flex h-11 items-center gap-3.5 rounded-t-[22px] rounded-b-[6px] bg-surface-2 pr-3 pl-3.5">
+            <img src={arrowCurvedRight} alt="" aria-hidden="true" width={18} height={18} className="size-[18px] shrink-0" draggable={false} />
+            <p className="min-w-0 flex-1 truncate text-body-sm font-medium text-ink" title={quote}>
+              <span className="sr-only">Asking about: </span>
+              {quote}
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowQuote(false)}
+              aria-label="Hide the quoted text (your questions still refer to it)"
+              className="inline-flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-hover"
+            >
+              <img src={crossMd} alt="" aria-hidden="true" width={20} height={20} className="size-5" draggable={false} />
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="flex items-center gap-2.5 p-2.5">
+        <IconButton label="Add files and more" inert className="size-[34px]">
+          <img src={composerPlus} alt="" aria-hidden="true" width={20} height={20} className="size-5" draggable={false} />
+        </IconButton>
+        <label htmlFor="side-composer-input" className="sr-only">
+          Ask a follow-up about the selected text
+        </label>
+        <textarea
+          id="side-composer-input"
+          ref={inputRef}
+          rows={1}
+          value={value}
+          placeholder="Ask follow-up"
+          aria-describedby="side-composer-hint"
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              submit()
+            }
+          }}
+          className="max-h-32 min-w-0 flex-1 resize-none bg-transparent text-body leading-6 text-ink outline-none [field-sizing:content] placeholder:text-ink-placeholder"
+        />
+        <p id="side-composer-hint" className="sr-only">
+          Press Enter to send. Press Escape to close the side chat and return to reading.
+        </p>
+        <IconButton label="Dictate" inert className="size-[34px]" tooltip={{ text: 'Dictate', placement: 'above' }}>
+          <img src={composerMic} alt="" aria-hidden="true" width={20} height={20} className="size-5" draggable={false} />
+        </IconButton>
+        {hasText ? (
+          <button type="submit" aria-label="Send question to side chat" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-white transition-colors hover:bg-[#2559ad]">
+            <ArrowUp className="size-[18px]" strokeWidth={2.25} aria-hidden="true" />
+          </button>
+        ) : (
+          // Same blue voice button as the main composer (#2c67c5, white icon).
+          <IconButton label="Start voice mode" inert className="bg-accent text-white" tooltip={{ text: 'Start voice', placement: 'above', align: 'end' }}>
+            <FigmaIcon name="voice" />
+          </IconButton>
+        )}
+      </div>
+    </form>
   )
 }

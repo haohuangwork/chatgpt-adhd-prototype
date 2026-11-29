@@ -83,62 +83,79 @@ export function guidanceIntro(intent: IntentLike): { lead: string; nextStep: str
     case 'understand':
       lead =
         'In plain language, the assignment asks for three things: pick a topic, turn it into one research question, and find peer-reviewed sources that help answer it. Each part is a section below — open the one you want to read first.'
-      nextStep = 'Read the three section titles below. Together they are the whole assignment.'
+      nextStep = 'Read the three section titles below — together they are the whole assignment. Section 1 is already open if you want to start there.'
       break
     case 'firstStep':
       lead =
         'Let’s start small. The most manageable first move is comparing a few topic ideas — it takes about 10 minutes and makes the later steps easier. The full assignment is broken into three sections below.'
-      nextStep = 'Write down two or three topic ideas you are curious about, such as “sleep and memory.” (About 10 minutes.)'
+      nextStep = 'In section 1 below, Compare possible topics, write down two or three topic ideas you are curious about, such as “sleep and memory.” (About 10 minutes.)'
       suggested = 'topics'
       break
     case 'narrow':
       lead =
         'Narrowing a topic means moving from a broad interest, like “sleep,” to something specific you can research, like sleep duration and memory recall among university students. The sections below walk through it.'
-      nextStep = 'Choose one group of people (for example, university students) and two things to connect (for example, sleep duration and memory recall).'
+      nextStep = 'In section 2 below, Choose a research question, pick one group of people (for example, university students) and two things to connect (for example, sleep duration and memory recall).'
       suggested = 'question'
       break
     case 'other':
       if (!intent.customGoal.trim()) {
         lead =
           'Here is an overview of the assignment in three parts. Open any section to read it, and choose how much detail you want inside each one.'
-        nextStep = 'Open whichever section you would like to start with, or tell me more in the chat.'
+        nextStep = 'Start with section 1 below, Compare possible topics — it’s already open. Or tell me more in the chat.'
         break
       }
       lead = `You asked for help with: “${intent.customGoal.trim()}”. I’ve kept the assignment overview below so you can open the part that is closest to that.`
-      nextStep = 'Open the section that best matches what you need, or tell me more in the chat.'
+      nextStep = 'Open the section below that best matches what you need — section 1 is already open. Or tell me more in the chat.'
       break
     default:
       lead =
         'Here is an overview of the assignment in three parts. Open any section to read it, and choose how much detail you want inside each one.'
-      nextStep = 'Open whichever section you would like to start with.'
+      nextStep = 'Start with section 1 below, Compare possible topics — it’s already open. You can open the others in any order.'
   }
 
   if (!intent.skipped) {
-    if (intent.familiarity === 'new') lead += ' Since this topic is new to you, each section starts with one key term.'
+    if (intent.familiarity === 'new') lead += ' Since this topic is new to you, the Detailed view lists the key terms for each section.'
     if (intent.familiarity === 'familiar') lead += ' Since you are familiar with the topic, the Summary view may be all you need.'
     if (intent.familiarity === 'unsure')
-      lead += ' Not sure how familiar you are yet? That’s fine — start with Summary and switch to more detail whenever you like.'
+      lead += ' Not sure how familiar you are yet? That’s fine — each section opens at Standard, and you can switch to Summary or Detailed whenever you like.'
   }
 
   return { lead, nextStep, suggested }
 }
 
+/*
+ * Three detail levels, written separately (design review, Figma 184:12050):
+ *  - Summary: one short paragraph (about three lines) plus a small table or flow. Co-design: a
+ *    paragraph keeps the context that bullets lose; the visual gives the structure at a glance.
+ *  - Standard: the default when a section opens (co-design: where the student starts) — a paragraph,
+ *    bullet points, an example.
+ *  - Detailed: the full reasoning, plus a "Terms in this section" glossary (co-design: Detailed is
+ *    opened mainly to look up unfamiliar terms, and a glossary is faster than searching long text).
+ */
 export const SECTIONS: SectionContent[] = [
   {
     id: 'topics',
     title: 'Compare possible topics',
     preview: 'Weigh two or three ideas by interest, scope, and how easy sources are to find.',
-    keyTerm: [{ b: 'Scope' }, ' means how much ground your paper covers. A narrower scope is easier to research well.'],
     levels: {
       summary: [
-        { type: 'p', text: 'Pick two or three ideas you are curious about and compare them on interest, scope, and available sources.' },
-        { type: 'tip', label: 'Try this', text: 'List “sleep and memory,” “caffeine and focus,” and “social media and mood,” then star the one you would enjoy reading about.' },
-      ],
-      standard: [
         {
           type: 'p',
-          text: 'A good topic is interesting to you, narrow enough to cover in one paper, and supported by published research. Comparing a few options quickly keeps you from committing too early.',
+          text: 'Pick a topic you are curious about, small enough for one paper, and backed by research — sleep and memory fits all three. Try listing two or three ideas and starring the one you would most enjoy reading about.',
         },
+        {
+          type: 'table',
+          label: 'Three topic ideas compared',
+          head: ['Topic', 'Interest', 'Scope', 'Sources'],
+          rows: [
+            ['Sleep and memory', 'High', 'Focused', 'Many studies'],
+            ['Caffeine and focus', 'Medium', 'Focused', 'Measured in mixed ways'],
+            ['Social media and mood', 'High', 'Too broad', 'Many, but scattered'],
+          ],
+        },
+      ],
+      standard: [
+        { type: 'p', text: 'Choosing a topic is easier when you compare a few concrete ideas instead of searching everything at once. Check each idea against three questions:' },
         {
           type: 'ul',
           items: [
@@ -147,25 +164,34 @@ export const SECTIONS: SectionContent[] = [
             [{ b: 'Sources:' }, ' Does a quick database search return peer-reviewed studies?'],
           ],
         },
-        { type: 'tip', label: 'Example', text: '“Sleep and memory” scores well: it is relatable, focused, and widely studied.' },
+        { type: 'p', text: [{ b: 'Example: ' }, '“Sleep and memory” does well on all three — it is relatable, focused, and widely studied.'] },
       ],
       detailed: [
         {
-          type: 'p',
-          text: 'A good topic is interesting to you, narrow enough to cover in one paper, and supported by published research. Comparing options side by side also makes the decision feel smaller: you are choosing between a few concrete ideas instead of from everything.',
-        },
-        {
-          type: 'ul',
+          type: 'glossary',
+          label: 'Terms in this section',
           items: [
-            [{ b: 'Interest:' }, ' Would you enjoy reading eight to ten articles about it?'],
-            [{ b: 'Scope:' }, ' Can you describe it in one sentence?'],
-            [{ b: 'Sources:' }, ' Does a quick database search return peer-reviewed studies?'],
-            [{ b: 'Fit:' }, ' Does it match the assignment’s focus on how university students learn?'],
+            ['Scope', 'How much ground the paper covers.'],
+            ['Peer-reviewed', 'Checked by other researchers before a journal published it.'],
+            ['Variable', 'Something researchers measure, such as hours of sleep.'],
           ],
         },
         {
           type: 'p',
-          text: 'If two topics tie, choose the one with clearer measurable variables. “Sleep duration” (hours per night) and “memory recall” (scores on a memory test) are easy to define, which will help when you write your research question.',
+          text: 'Choosing a topic is easier when you compare a few concrete ideas side by side. It also makes the decision feel smaller: you are picking from three options, not from everything. Judge each idea on four points:',
+        },
+        {
+          type: 'ul',
+          items: [
+            [{ b: 'Interest:' }, ' Would you enjoy reading eight to ten articles about it? You will spend a lot of time with this topic.'],
+            [{ b: 'Scope:' }, ' a narrow scope — one group of people and one relationship — is easier to research well than a broad one.'],
+            [{ b: 'Sources:' }, ' whether peer-reviewed studies exist, so you have something to build on.'],
+            [{ b: 'Fit:' }, ' whether it matches the assignment’s focus on how university students learn.'],
+          ],
+        },
+        {
+          type: 'p',
+          text: 'If two topics tie, choose the one with clearer variables — here, sleep duration and memory recall. Clear variables make the research question much easier to write.',
         },
         {
           type: 'ul',
@@ -182,11 +208,13 @@ export const SECTIONS: SectionContent[] = [
     id: 'question',
     title: 'Choose a research question',
     preview: 'Turn your topic into one clear question you can answer with sources.',
-    keyTerm: [{ b: 'Variable' }, ' means something you can measure, like hours of sleep or a memory test score.'],
     levels: {
       summary: [
-        { type: 'p', text: 'Turn your topic into a single question that connects two things you can look up.' },
-        { type: 'tip', label: 'Try this', text: 'Write one sentence that starts with “How is…” and names both sleep and memory.' },
+        {
+          type: 'p',
+          text: 'Your research question is the one thing your paper answers: who you study and the two things you connect. Try one sentence starting with “How is…” that names students, sleep, and memory.',
+        },
+        { type: 'flow', label: 'Build the question in steps', steps: ['Topic: sleep and memory', 'Who: university students', 'Connect sleep and memory', 'Your question'] },
       ],
       standard: [
         {
@@ -201,19 +229,30 @@ export const SECTIONS: SectionContent[] = [
             [{ b: 'Decide what you will connect:' }, ' how long students sleep and how well they remember information.'],
           ],
         },
-        { type: 'tip', label: 'Example', text: '“How does sleep affect memory in university students?”' },
+        { type: 'p', text: [{ b: 'Example: ' }, '“How does sleep affect memory in university students?”'] },
       ],
       detailed: [
         {
+          type: 'glossary',
+          label: 'Terms in this section',
+          items: [
+            ['Population', 'The group of people you study.'],
+            ['Variable', 'Something researchers measure.'],
+            ['Sleep duration', 'Hours of sleep per night.'],
+            ['Memory recall', 'How much information someone can bring back later, often tested with a word list.'],
+            ['Peer-reviewed', 'Checked by other researchers before a journal published it.'],
+          ],
+        },
+        {
           type: 'p',
-          text: 'A research question gives your paper one clear focus. A strong question names a population, the variables you care about, and the relationship between them. Avoid yes-or-no wording — it tends to produce a short answer rather than a discussion.',
+          text: 'A research question gives your paper one clear focus. A strong one names a population, the variables, and the relationship between them. Avoid yes-or-no wording — it tends to produce a short answer rather than a discussion.',
         },
         {
           type: 'ol',
           items: [
             [{ b: 'Population:' }, ' university students.'],
-            [{ b: 'Variables:' }, ' sleep duration (hours per night) and memory recall (performance on a memory task).'],
-            [{ b: 'Relationship:' }, ' use neutral wording such as “How is … related to …?” instead of assuming an effect.'],
+            [{ b: 'Variables:' }, ' sleep duration and memory recall — both can be measured, which makes them easy to compare across studies.'],
+            [{ b: 'Relationship:' }, ' use neutral wording such as “How is … related to …?” so you do not assume an effect before reading the research.'],
             [{ b: 'Check:' }, ' before you commit, make sure you can find peer-reviewed studies about sleep duration and memory recall.'],
           ],
         },
@@ -225,7 +264,7 @@ export const SECTIONS: SectionContent[] = [
             [{ b: 'Neutral wording:' }, ' it keeps you open to what the studies actually found.'],
           ],
         },
-        { type: 'tip', label: 'Illustrative question', text: '“How is sleep duration related to memory recall among university students?”' },
+        { type: 'p', text: [{ b: 'Illustrative question: ' }, '“How is sleep duration related to memory recall among university students?”'] },
       ],
     },
   },
@@ -233,11 +272,13 @@ export const SECTIONS: SectionContent[] = [
     id: 'sources',
     title: 'Find relevant sources',
     preview: 'Search academic databases and check abstracts to see whether studies fit.',
-    keyTerm: [{ b: 'Peer-reviewed' }, ' means other researchers checked the study before it was published.'],
     levels: {
       summary: [
-        { type: 'p', text: 'Find peer-reviewed studies about sleep duration and memory recall.' },
-        { type: 'tip', label: 'Try this', text: 'Search your library database for “sleep duration” AND “memory recall.”' },
+        {
+          type: 'p',
+          text: 'Find five peer-reviewed studies in your library’s databases, checking each study’s short summary before you keep it. Start by searching “sleep duration” AND “memory recall.”',
+        },
+        { type: 'flow', label: 'Finding sources at a glance', steps: ['Search a database', 'Check the summary', 'Keep 5 studies'] },
       ],
       standard: [
         {
@@ -252,17 +293,27 @@ export const SECTIONS: SectionContent[] = [
             'Save three to five relevant studies and note why each one fits.',
           ],
         },
-        { type: 'tip', label: 'Example search', text: '“sleep duration” AND “memory recall” AND “college students”' },
+        { type: 'p', text: [{ b: 'Example search: ' }, '“sleep duration” AND “memory recall” AND “college students”'] },
       ],
       detailed: [
         {
+          type: 'glossary',
+          label: 'Terms in this section',
+          items: [
+            ['Peer-reviewed', 'Checked by other researchers before a journal published it.'],
+            ['Database', 'A searchable collection of academic articles, such as PsycINFO or Google Scholar.'],
+            ['Abstract', 'The one-paragraph summary at the top of a study.'],
+            ['AND / OR', 'AND finds studies with both terms; OR accepts either one.'],
+          ],
+        },
+        {
           type: 'p',
-          text: 'Peer-reviewed studies are articles checked by other researchers before publication. The sample assignment asks for at least five. The steps below help you judge whether what you find is relevant and whether you have enough to work with.',
+          text: 'The sample assignment asks for at least five peer-reviewed studies. The steps below help you judge whether what you find is relevant and whether you have enough.',
         },
         {
           type: 'ol',
           items: [
-            'Search a database such as PsycINFO or Google Scholar with your two key terms.',
+            'Search a database such as PsycINFO (for psychology) or Google Scholar, using your two key terms.',
             'Turn on the “peer-reviewed” filter and, if needed, limit results to the last ten years.',
             'Read each abstract to check that the study measures both sleep and memory.',
             'Save relevant studies with a one-line note on why each fits your question.',
@@ -276,7 +327,13 @@ export const SECTIONS: SectionContent[] = [
             [{ b: 'Keep a search log:' }, ' note the database, search terms, and number of results so you do not repeat searches.'],
           ],
         },
-        { type: 'tip', label: 'Example search', text: '“sleep duration” AND (“memory recall” OR “memory consolidation”) AND “university students”' },
+        {
+          type: 'p',
+          text: [
+            { b: 'Combining terms: ' },
+            'use OR inside brackets to catch related wording, for example “sleep duration” AND (“memory recall” OR “memory consolidation”).',
+          ],
+        },
       ],
     },
   },
@@ -449,19 +506,6 @@ export function sideChatReply(question: string, excerpt: string, sectionId?: Sec
   }
 }
 
-/** Suggested first questions shown in an empty side chat, based on the excerpt. */
-export function sideChatSuggestions(excerpt: string): string[] {
-  const e = excerpt.toLowerCase()
-  const out: string[] = []
-  if (/source|stud|peer/.test(e)) out.push('How can I tell if there are enough sources?')
-  if (/peer.?review/.test(e)) out.push('What does peer-reviewed mean?')
-  if (/question/.test(e) && out.length < 2) out.push('What makes a research question good?')
-  if (/abstract/.test(e) && out.length < 2) out.push('What is an abstract?')
-  out.push('Can you explain this more simply?')
-  if (out.length < 3) out.push('Can you give an example?')
-  return out.slice(0, 3)
-}
-
 /** Deterministic reply for the main conversation after guidance exists. */
 export function mainChatReply(text: string): PreparedReply {
   const q = text.toLowerCase()
@@ -479,7 +523,7 @@ export function mainChatReply(text: string): PreparedReply {
       },
       {
         type: 'p',
-        text: 'You can open a section above, select any passage and choose Ask in Context, or ask about planning your paper or finding sources.',
+        text: 'You can open a section above, select any passage and choose Start in side chat, or ask about planning your paper or finding sources.',
       },
     ],
     broad: false,

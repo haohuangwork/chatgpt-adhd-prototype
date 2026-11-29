@@ -6,11 +6,18 @@ export type Block =
   | { type: 'p'; text: Rich }
   | { type: 'ul' | 'ol'; items: Rich[] }
   | { type: 'tip'; label: string; text: Rich }
+  /** A small left-to-right flow used in Summary to show steps at a glance. */
+  | { type: 'flow'; label: string; steps: string[] }
+  /** A compact comparison table used in Summary. */
+  | { type: 'table'; label: string; head: string[]; rows: string[][] }
+  /** Terms used in a section, collected in one place (co-design: look terms up instead of reading long text). */
+  | { type: 'glossary'; label: string; items: [term: string, meaning: string][] }
 
 export type Level = 'summary' | 'standard' | 'detailed'
 export const LEVELS: { value: Level; label: string }[] = [
-  { value: 'summary', label: 'Summary' },
+  // Standard first: it is the default and where students start (co-design).
   { value: 'standard', label: 'Standard' },
+  { value: 'summary', label: 'Summary' },
   { value: 'detailed', label: 'Detailed' },
 ]
 
@@ -23,8 +30,6 @@ export interface SectionContent {
   id: SectionId
   title: string
   preview: string
-  /** Shown first when the student says the topic is new to them. */
-  keyTerm: Rich
   levels: Record<Level, Block[]>
 }
 
@@ -41,6 +46,9 @@ export function blocksToText(blocks: Block[]): string {
     .map((b) => {
       if (b.type === 'p') return richToText(b.text)
       if (b.type === 'tip') return `${b.label}: ${richToText(b.text)}`
+      if (b.type === 'flow') return `${b.label}: ${b.steps.join(' → ')}`
+      if (b.type === 'glossary') return `${b.label}\n${b.items.map(([t, m]) => `${t}: ${m}`).join('\n')}`
+      if (b.type === 'table') return [b.head.join(' | '), ...b.rows.map((r) => r.join(' | '))].join('\n')
       return b.items.map((i, n) => `${b.type === 'ol' ? `${n + 1}.` : '•'} ${richToText(i)}`).join('\n')
     })
     .join('\n\n')

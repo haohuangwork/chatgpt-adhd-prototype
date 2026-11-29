@@ -1,71 +1,116 @@
-import { Fragment, useEffect, useId, useRef } from 'react'
-import { Pencil, ScanSearch } from 'lucide-react'
+import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import chevronSmall from '../../assets/figma/chevron-small.svg'
+import type { Assessment } from '../../content/assess'
 import { useConversation } from '../../state/store'
+import { cx } from '../../lib/hooks'
+
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
+
+/** "5 peer-reviewed sources, new to psychology, due Friday" — the parts a student can check at a glance. */
+export function understandingSummary(a: Assessment): string {
+  const parts: string[] = []
+  const req = a.understood.find((u) => u.label === 'Requirements')?.value
+  const need = a.understood.find((u) => u.label === 'What you need')?.value
+  const exp = a.understood.find((u) => u.label === 'Experience')?.value
+  const topic = a.understood.find((u) => u.label === 'Topic')?.value
+  if (a.count && req) parts.push(req.split(' · ')[0])
+  else if (need) parts.push(lower(need))
+  if (exp) parts.push(lower(exp))
+  if (a.deadline) parts.push(`due ${a.deadline}`)
+  if (parts.length < 2 && topic) parts.push(lower(topic))
+  return parts.join(', ')
+}
 
 /**
  * Shown instead of the A1 question when the simulated assessment finds nothing worth asking.
- * Makes the system's interpretation visible — what it understood (with the student's own words
- * as evidence), what wasn't mentioned and how that was handled — and keeps a way to correct it.
+ * It is what the thinking orb's steps ("Reading your request → Checking what you already told me →
+ * Organizing the plan") settle into: one collapsed line that already states the key understanding,
+ * so a misunderstanding is visible without opening it. Expanding shows the same three steps in detail,
+ * with the student's own words as evidence, and an Edit action to correct it.
  */
 export function RequestUnderstanding({ restoreFocus }: { restoreFocus: boolean }) {
   const { state, actions } = useConversation()
   const a = state.assessment
-  const titleId = useId()
-  const changeRef = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+  const panelId = useId()
+  const toggleRef = useRef<HTMLButtonElement>(null)
 
+  // Returning from the Edit form: put keyboard focus back on this line.
   useEffect(() => {
     if (!restoreFocus) return
-    if (!document.activeElement || document.activeElement === document.body) changeRef.current?.focus({ preventScroll: true })
+    if (!document.activeElement || document.activeElement === document.body) toggleRef.current?.focus({ preventScroll: true })
   }, [restoreFocus])
 
   if (!a) return null
 
+  // Styles from Figma 184:12120.
   return (
-    <section aria-labelledby={titleId} className="rounded-card border border-line bg-surface">
-      <div className="flex items-start gap-3 px-4 pt-3 pb-2">
-        <ScanSearch className="mt-0.5 size-[18px] shrink-0 text-ink-2" aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <h2 id={titleId} className="text-body-sm font-semibold text-ink">
-            How I understood your request
-          </h2>
-          <p className="text-caption text-ink-2">{a.reason} If I got something wrong, use Edit and the answer below will update.</p>
-        </div>
-        <button
-          ref={changeRef}
-          type="button"
-          onClick={actions.editIntent}
-          aria-label="Edit how ChatGPT understood your request"
-          className="-mt-0.5 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-body-sm font-semibold text-ink hover:bg-hover"
-        >
-          <Pencil className="size-3.5" aria-hidden="true" />
-          Edit
-        </button>
+    <div className="flex flex-col gap-2">
+      <button
+        ref={toggleRef}
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((o) => !o)}
+        className="-mx-1 inline-flex max-w-full items-center gap-1 self-start rounded-lg px-1 py-0.5 text-left text-body-sm text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+      >
+        <span className="min-w-0">
+          Understood, {understandingSummary(a)}
+          <span className="sr-only">. Show how ChatGPT understood your request.</span>
+        </span>
+        <img
+          src={chevronSmall}
+          alt=""
+          aria-hidden="true"
+          width={16}
+          height={16}
+          draggable={false}
+          className={cx('size-4 shrink-0 transition-transform', !open && '-rotate-90')}
+        />
+      </button>
+
+      <div id={panelId} hidden={!open} className="animate-fade-in rounded-card border border-line bg-canvas">
+        <ol className="flex flex-col">
+          <li className="px-4 pt-4 pb-2">
+            <p className="text-body-sm font-semibold text-ink">Read your request</p>
+            <dl className="grid grid-cols-1 gap-x-4 gap-y-1 pt-1.5 text-body-sm sm:grid-cols-[120px_1fr]">
+              {a.understood.map((u) => (
+                <Fragment key={u.label}>
+                  <dt className="text-ink-2">{u.label}</dt>
+                  <dd className="mb-1.5 text-ink sm:mb-2">{u.value}</dd>
+                </Fragment>
+              ))}
+            </dl>
+          </li>
+          {a.gaps.length > 0 && (
+            <li className="px-4 py-2">
+              <p className="text-body-sm font-semibold text-ink">Checked what you didn’t mention</p>
+              <ul className="flex flex-col gap-1 pt-1 text-body-sm">
+                {a.gaps.map((g) => (
+                  <li key={g.label}>
+                    <span className="text-ink">{g.label}:</span> <span className="text-ink-2">{g.handling}</span>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          )}
+          <li className="px-4 py-2">
+            <p className="text-body-sm font-semibold text-ink">Didn’t ask a question first</p>
+            <p className="pt-1 text-body-sm text-ink-2">{a.reason}</p>
+          </li>
+          <li className="flex flex-wrap items-center justify-between gap-2 px-4 pt-2 pb-4">
+            <p className="text-caption text-ink-2">Got something wrong? Edit it and the answer below will update.</p>
+            <button
+              type="button"
+              onClick={actions.editIntent}
+              aria-label="Change how ChatGPT understood your request"
+              className="inline-flex h-10 items-center rounded-full border border-line-strong bg-surface px-4 text-body-sm font-semibold text-ink transition-colors hover:bg-surface-2"
+            >
+              Change
+            </button>
+          </li>
+        </ol>
       </div>
-
-      <dl className="grid grid-cols-1 gap-x-4 gap-y-2 px-4 pb-3 pl-[46px] text-body-sm sm:grid-cols-[120px_1fr]">
-        {a.understood.map((u) => (
-          <Fragment key={u.label}>
-            <dt className="text-ink-2">{u.label}</dt>
-            <dd className="-mt-1.5 font-semibold text-ink sm:mt-0">
-              {u.value}
-              {u.evidence && <span className="block text-caption font-normal text-ink-2">from “{u.evidence}”</span>}
-            </dd>
-          </Fragment>
-        ))}
-      </dl>
-
-      {a.gaps.length > 0 && (
-        <div className="border-t border-line-soft px-4 py-2.5 pl-[46px]">
-          <p className="text-caption font-semibold tracking-wide text-ink-2 uppercase">Not in your message</p>
-          <ul className="mt-1 flex flex-col gap-1 text-body-sm text-ink">
-            {a.gaps.map((g) => (
-              <li key={g.label}>
-                <span className="font-semibold">{g.label}:</span> <span className="text-ink-2">{g.handling}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </section>
+    </div>
   )
 }

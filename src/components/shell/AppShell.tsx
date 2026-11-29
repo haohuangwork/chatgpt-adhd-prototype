@@ -6,8 +6,8 @@ import { MainColumn } from './MainColumn'
 import { ContextPanel } from '../context/ContextPanel'
 
 /**
- * Layout from Reference A: 52px rail on #f9f9f9, then a #fcfcfc canvas with a 16px left radius
- * and soft shadow. The B3 side chat sits inside the canvas, to the right of the conversation.
+ * Layout from Reference A: 52px rail on #f9f9f9, then a #fcfcfc canvas (square corners)
+ * and soft shadow. The B3 side chat floats over the canvas on the right.
  */
 export function AppShell() {
   const { state } = useConversation()
@@ -17,12 +17,13 @@ export function AppShell() {
   return (
     <div className="flex h-dvh overflow-hidden bg-rail">
       <SideRail inert={modalPanel} />
-      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas shadow-canvas sm:rounded-l-[16px]">
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas shadow-canvas">
         <HeaderBar inert={modalPanel} />
         <div className="flex min-h-0 flex-1">
-          <MainColumn inert={modalPanel} />
-          {state.context.open && <ContextPanel modal={narrow} />}
+          <MainColumn inert={modalPanel} floatingPanel={state.context.open && !narrow} />
         </div>
+        {/* Floating card (desktop) or bottom sheet (narrow) — overlays the page instead of splitting it. */}
+        {state.context.open && <ContextPanel modal={narrow} />}
       </div>
       <div className="sr-only" role="status" aria-live="polite">
         {state.announcement}

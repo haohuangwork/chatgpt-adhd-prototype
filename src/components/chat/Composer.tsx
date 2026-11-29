@@ -17,6 +17,8 @@ interface Props {
   plusLabel?: string
   inputRef?: RefObject<HTMLTextAreaElement | null>
   hint?: string
+  /** Where the Dictate / Start voice tooltips open: below (start screen) or above (composer at the page bottom). */
+  tooltipPlacement?: 'below' | 'above'
 }
 
 /**
@@ -24,7 +26,7 @@ interface Props {
  * layered shadow, "+" at bottom-left, model label + dictate + blue voice/send button at bottom-right.
  * The side-chat variant is a compact single-row version of the same component.
  */
-export function Composer({ id, label, placeholder, variant, onSend, attachment, quote, onPlus, plusLabel, inputRef, hint }: Props) {
+export function Composer({ id, label, placeholder, variant, onSend, attachment, quote, onPlus, plusLabel, inputRef, hint, tooltipPlacement = 'below' }: Props) {
   const [value, setValue] = useState('')
   const localRef = useRef<HTMLTextAreaElement | null>(null)
   const ref = inputRef ?? localRef
@@ -65,8 +67,10 @@ export function Composer({ id, label, placeholder, variant, onSend, attachment, 
       }}
       className={cx(
         'w-full bg-surface transition-shadow',
-        'focus-within:outline-2 focus-within:outline-offset-0 focus-within:outline-accent/70',
-        variant === 'main' ? 'rounded-composer pb-2 shadow-composer' : 'rounded-[22px] border border-line pb-1.5',
+        // Active state: the composer's hairline ring turns solid #000000 (same as the side chat input).
+        variant === 'main'
+          ? 'rounded-composer pb-2 shadow-composer focus-within:shadow-[0_0_0_1px_#000000,0_2px_8px_0_rgba(0,0,0,0.04),0_4px_80px_8px_rgba(0,0,0,0.02)]'
+          : 'rounded-[22px] border border-line pb-1.5 focus-within:border-[#000000]',
       )}
     >
       {quote && (
@@ -120,14 +124,14 @@ export function Composer({ id, label, placeholder, variant, onSend, attachment, 
               <span className="text-ink">GPT-6.2 Sol</span>
               <span className="text-ink-2">Medium</span>
             </span>
-            <IconButton label="Dictate" inert className="text-ink">
+            <IconButton label="Dictate" inert className="text-ink" tooltip={{ text: 'Dictate', placement: tooltipPlacement }}>
               <FigmaIcon name="dictate" />
             </IconButton>
           </>
         )}
         <div className={variant === 'main' ? 'pl-2' : ''}>
           {variant === 'main' && !hasText ? (
-            <IconButton label="Start voice mode" inert className="bg-accent text-white">
+            <IconButton label="Start voice mode" inert className="bg-accent text-white" tooltip={{ text: 'Start voice', placement: tooltipPlacement }}>
               <FigmaIcon name="voice" />
             </IconButton>
           ) : (

@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { CircleCheck, Pencil } from 'lucide-react'
 import radioChecked from '../../assets/figma/radio-checked.svg'
 import { FAMILIARITY_OPTIONS, GOAL_OPTIONS, familiarityLabel, goalLabel } from '../../content/scenario'
 import type { Familiarity, Goal } from '../../content/types'
@@ -122,7 +121,7 @@ function IntentForm() {
                 className={cx(
                   'rounded-card border bg-surface transition-colors',
                   'has-[input[type=radio]:focus-visible]:outline-2 has-[input[type=radio]:focus-visible]:outline-offset-2 has-[input[type=radio]:focus-visible]:outline-accent',
-                  selected ? 'border-line-strong' : 'border-line hover:border-line-strong',
+                  selected ? 'border-ink' : 'border-line hover:border-line-strong',
                 )}
               >
                 <label
@@ -148,7 +147,7 @@ function IntentForm() {
                   </span>
                 </label>
                 {isOther && selected && (
-                  <div className="-mt-2 pr-4 pb-3 pl-12">
+                  <div className="-mt-1.5 pr-3 pb-3 pl-12">
                     <label htmlFor={ids.other} className="sr-only">
                       Describe what you need (optional)
                     </label>
@@ -158,8 +157,8 @@ function IntentForm() {
                       type="text"
                       value={draft.customGoal}
                       onChange={(e) => setDraft((d) => ({ ...d, customGoal: e.target.value }))}
-                      placeholder="Type something you want"
-                      className="w-full border-b border-line-strong bg-transparent pr-3 pb-1 text-body text-ink outline-none placeholder:text-ink-placeholder focus-visible:border-accent"
+                      placeholder="Describe what you need, e.g. help me plan my week"
+                      className="h-10 w-full rounded-full border border-[rgba(13,13,13,0.15)] bg-surface px-4 text-body text-ink outline-none placeholder:text-ink-placeholder focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent"
                     />
                   </div>
                 )}
@@ -196,19 +195,11 @@ function IntentForm() {
                   className="sr-only"
                 />
                 <RadioMark checked={selected} />
-                <span className={selected ? 'font-semibold' : undefined}>{o.label}</span>
+                {/* Same weight when selected, so the options never shift. */}
+                <span>{o.label}</span>
               </label>
             )
           })}
-          {draft.familiarity && (
-            <button
-              type="button"
-              onClick={() => setDraft((d) => ({ ...d, familiarity: null }))}
-              className="rounded-md text-body-sm text-ink-2 underline underline-offset-2 hover:text-ink"
-            >
-              Clear
-            </button>
-          )}
         </div>
       </fieldset>
 
@@ -242,67 +233,41 @@ function IntentForm() {
   )
 }
 
+/**
+ * Confirmation of what the student chose. Figma feedback questioned the need for "Edit answer" after
+ * submitting, so this is a plain record: the choice can be changed before Submit, and afterwards the
+ * student can simply say what they need in the chat.
+ */
 function IntentSummary({ restoreFocus }: { restoreFocus: boolean }) {
-  const { state, actions } = useConversation()
+  const { state } = useConversation()
   const { intent } = state
   const skipped = intent.status === 'skipped'
   const inferred = intent.status === 'inferred'
-  const changeRef = useRef<HTMLButtonElement>(null)
+  const ref = useRef<HTMLDivElement>(null)
 
-  // The form that had focus was replaced by this summary; keep keyboard users in place.
+  // The form that had focus was replaced by this summary; keep keyboard users at the same point in the reply.
   useEffect(() => {
     if (!restoreFocus) return
-    if (!document.activeElement || document.activeElement === document.body) changeRef.current?.focus({ preventScroll: true })
+    if (!document.activeElement || document.activeElement === document.body) ref.current?.focus({ preventScroll: true })
   }, [restoreFocus])
 
-  const hintId = useId()
-
-  // Figma feedback: "Change" alone was unclear. The button says what it edits, and one line says what happens next.
   return (
-    <div className="rounded-card border border-line bg-surface px-4 py-2.5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <CircleCheck className="size-4 shrink-0 text-ink-2" aria-hidden="true" />
-        <p className="min-w-0 flex-1 text-body-sm text-ink">
-          {skipped ? (
-            <>
-              <span className="font-semibold">Clarification skipped.</span> <span className="text-ink-2">Showing general guidance.</span>
-            </>
-          ) : inferred ? (
-            <>
-              <span className="text-ink-2">Based on your message:</span> <span className="font-semibold">{goalLabel(intent.goal, intent.customGoal)}</span>
-            </>
-          ) : (
-            <>
-              {intent.goal && (
-                <>
-                  <span className="text-ink-2">Support goal:</span> <span className="font-semibold">{goalLabel(intent.goal, intent.customGoal)}</span>
-                </>
-              )}
-              {intent.goal && intent.familiarity && <span className="text-ink-2"> · </span>}
-              {intent.familiarity && (
-                <>
-                  <span className="text-ink-2">Familiarity:</span> <span className="font-semibold">{familiarityLabel(intent.familiarity)}</span>
-                </>
-              )}
-            </>
-          )}
+    <div ref={ref} tabIndex={-1} className="rounded-card border border-line bg-surface px-4 py-3 text-body text-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-accent">
+      {skipped ? (
+        <p>
+          Clarification skipped <span className="text-ink-2">· showing general guidance</span>
         </p>
-        <button
-          ref={changeRef}
-          type="button"
-          onClick={actions.editIntent}
-          aria-describedby={hintId}
-          className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-body-sm font-semibold text-ink hover:bg-hover"
-        >
-          <Pencil className="size-3.5" aria-hidden="true" />
-          {skipped ? 'Add what you need' : 'Edit answer'}
-        </button>
-      </div>
-      <p id={hintId} className="pl-7 text-caption text-ink-2">
-        {skipped
-          ? 'Tell me what would help and I’ll update the guidance below.'
-          : 'Reopens the question so you can pick different help. The guidance below updates; sections you opened stay open.'}
-      </p>
+      ) : inferred ? (
+        <p>
+          <span className="text-ink-2">Based on your message:</span> {goalLabel(intent.goal, intent.customGoal)}
+        </p>
+      ) : (
+        <p>
+          {intent.goal && <>Support goal: {goalLabel(intent.goal, intent.customGoal)}</>}
+          {intent.goal && intent.familiarity && <span className="text-ink-2"> · </span>}
+          {intent.familiarity && <>Familiarity: {familiarityLabel(intent.familiarity)}</>}
+        </p>
+      )}
     </div>
   )
 }

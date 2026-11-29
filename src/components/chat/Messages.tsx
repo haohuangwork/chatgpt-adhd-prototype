@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronDown, Copy, FileText, ThumbsDown, ThumbsUp, X } from 'lucide-react'
+import { ThinkingOrb } from 'thinking-orbs'
 import { SAMPLE_ASSIGNMENT } from '../../content/scenario'
+import { THINKING_LABELS, type ThinkingStep } from '../../state/store'
 import { IconButton } from '../ui/IconButton'
 import { cx } from '../../lib/hooks'
 
@@ -123,33 +125,29 @@ function MessageActions({ getText }: { getText(): string }) {
 }
 
 /**
- * "Thinking" state shown while a response is prepared: an orbiting dot plus step labels
- * (e.g. "Reading your assignment" → "Thinking about how to help"), so content doesn't appear instantly.
- * The visual is decorative; the polite live region announces the state to screen readers.
+ * Shown while a response is prepared: a Thinking Orbs animation (MIT, Jakub Antalik) plus step labels,
+ * e.g. "Thinking about what you need" (thinking orb) → "Organizing the guidance" (working orb),
+ * so content doesn't appear instantly. Decorative; the polite live region announces the state.
+ * Reduced motion: the orb draws a single still frame (built into the package) and the shimmer stops.
  */
-export function ThinkingIndicator({ labels = DEFAULT_LABELS }: { labels?: string[] }) {
+export function ThinkingIndicator({ steps = THINKING_LABELS.reply }: { steps?: ThinkingStep[] }) {
   const [step, setStep] = useState(0)
   // The indicator mounts fresh for each response, so step starts at 0.
   useEffect(() => {
-    if (labels.length < 2) return
-    const t = window.setInterval(() => setStep((i) => Math.min(i + 1, labels.length - 1)), 900)
+    if (steps.length < 2) return
+    const t = window.setInterval(() => setStep((i) => Math.min(i + 1, steps.length - 1)), 900)
     return () => window.clearInterval(t)
-  }, [labels])
+  }, [steps])
+  const current = steps[step] ?? steps[0]
 
   return (
-    <div className="flex items-center gap-2.5 py-1 animate-fade-in" aria-hidden="true">
-      <span className="relative size-[18px] shrink-0">
-        <span className="absolute inset-0 rounded-full border border-line-strong" />
-        <span className="absolute inset-0 animate-orbit">
-          <span className="absolute top-[-2.5px] left-1/2 size-[5px] -translate-x-1/2 rounded-full bg-ink" />
-        </span>
-        <span className="absolute inset-[5.5px] animate-pulse-dot rounded-full bg-ink" />
-      </span>
+    <div className="flex animate-fade-in items-center gap-3 py-1" aria-hidden="true">
+      {/* Both states are spheres: "searching" (dotted globe with a scanning meridian) for thinking,
+          "working" (particles on tilted orbits) for working. 32px keeps the 3D form readable. */}
+      <ThinkingOrb state={current.orb === 'working' ? 'working' : 'searching'} size={32} theme="light" aria-label={current.orb === 'working' ? 'Working…' : 'Thinking…'} className="shrink-0" />
       <span key={step} className="thinking-shimmer text-body-sm font-medium">
-        {labels[step] ?? labels[0]}
+        {current.label}
       </span>
     </div>
   )
 }
-
-const DEFAULT_LABELS = ['Thinking']

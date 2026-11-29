@@ -11,7 +11,7 @@ import { cx } from '../../lib/hooks'
 /**
  * B2 + B1 — Adjustable Guidance.
  * Overview first: three collapsible sections with meaningful previews. Inside an opened section the
- * student picks Summary / Standard / Detailed for that section only.
+ * student picks Standard / Summary / Detailed for that section only.
  */
 export function GuidanceResponse() {
   const { state, actions } = useConversation()
@@ -61,14 +61,21 @@ export function GuidanceResponse() {
         {openCount} of {sections.length} sections open
       </p>
 
-      {/* Refined Figma (184:6385): one card holding all sections, each a row with a chevron. */}
+      {/* Sections sit directly in the reply (no white card). Hairlines appear only around expanded sections,
+          marking where an opened section's content starts and ends. */}
       <ul
         {...reveal(2)}
-        className={cx(reveal(2).className, 'flex flex-col gap-2 rounded-card border border-line-card bg-surface py-2 pr-3 pl-2')}
+        className={cx(reveal(2).className, 'flex flex-col')}
         aria-label="Response sections"
       >
         {sections.map((s, i) => (
-          <GuidanceSection key={s.id} section={s} index={i} suggested={suggested === s.id} />
+          <GuidanceSection
+            key={s.id}
+            section={s}
+            index={i}
+            suggested={suggested === s.id}
+            prevExpanded={i > 0 && state.sections[sections[i - 1].id].expanded}
+          />
         ))}
       </ul>
 
@@ -116,10 +123,19 @@ function ExtensionOffer({ extensions, onFollow }: { extensions: Extension[]; onF
   )
 }
 
-function GuidanceSection({ section, index, suggested }: { section: SectionContent; index: number; suggested: boolean }) {
+function GuidanceSection({
+  section,
+  index,
+  suggested,
+  prevExpanded,
+}: {
+  section: SectionContent
+  index: number
+  suggested: boolean
+  prevExpanded: boolean
+}) {
   const { state, actions, scrollRef } = useConversation()
   const { expanded, level } = state.sections[section.id]
-  const showKeyTerm = state.intent.familiarity === 'new' && !state.intent.skipped
   const headerRef = useRef<HTMLDivElement>(null)
   const pinned = useRef<number | null>(null)
   const buttonId = `section-btn-${section.id}`
@@ -141,7 +157,11 @@ function GuidanceSection({ section, index, suggested }: { section: SectionConten
   }, [expanded, level, scrollRef])
 
   return (
-    <li id={`section-${section.id}`}>
+    <li
+      id={`section-${section.id}`}
+      // Lines only around an expanded section; when two open sections touch, they share one line.
+      className={cx('py-2', expanded && 'border-b border-line', expanded && !prevExpanded && 'border-t')}
+    >
       <div ref={headerRef} className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h3 className="min-w-0 flex-1 basis-[260px]">
           <button
@@ -153,9 +173,10 @@ function GuidanceSection({ section, index, suggested }: { section: SectionConten
               pin()
               actions.toggleSection(section.id)
             }}
-            className="flex w-full items-start gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-row-hover"
+            className="group/row flex w-full items-start gap-2.5 rounded-xl px-2 py-1.5 text-left"
           >
-            <span className="shrink-0 pt-1">
+            {/* Hover feedback sits on the chevron only (design review); the whole row stays clickable. */}
+            <span className="-m-1 mt-0 shrink-0 rounded-md p-1 transition-colors group-hover/row:bg-row-hover-strong">
               <img
                 src={chevronRight}
                 alt=""
@@ -170,11 +191,8 @@ function GuidanceSection({ section, index, suggested }: { section: SectionConten
               <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                 <span className="w-5 text-heading3 text-ink tabular-nums">{index + 1}.</span>
                 <span className="text-heading3 text-ink">{section.title}</span>
-                {suggested && (
-                  <span className="rounded-full border border-accent/40 bg-accent-soft px-2 py-0.5 text-caption font-semibold text-accent">
-                    Suggested start
-                  </span>
-                )}
+                {/* Refined Figma (184:8681): plain accent text instead of a badge. Matches the "Next step" above. */}
+                {suggested && <span className="text-caption font-semibold text-accent">(Recommended)</span>}
               </span>
               {!expanded && <span className="block pt-0.5 text-body-sm font-normal text-ink-2">{section.preview}</span>}
             </span>
@@ -194,15 +212,9 @@ function GuidanceSection({ section, index, suggested }: { section: SectionConten
           />
         )}
       </div>
-      <div id={regionId} role="region" aria-labelledby={buttonId} hidden={!expanded} className="pt-2 pr-2 pb-3 pl-4 sm:pl-[64px]">
+      <div id={regionId} role="region" aria-labelledby={buttonId} hidden={!expanded} className="pt-2 pb-3 pl-4 sm:pl-9">
         {expanded && (
           <div key={level} className="flex animate-fade-in flex-col gap-3">
-            {showKeyTerm && (
-              <div className="rounded-xl border border-line-soft bg-canvas px-4 py-2.5">
-                <p className="text-caption font-semibold tracking-wide text-ink-2 uppercase">Key term</p>
-                <ContentBlocks blocks={[{ type: 'p', text: section.keyTerm }]} scope={`${section.id}-key`} sectionId={section.id} small />
-              </div>
-            )}
             <ContentBlocks blocks={section.levels[level]} scope={`${section.id}-${level}`} sectionId={section.id} />
           </div>
         )}

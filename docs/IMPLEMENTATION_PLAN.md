@@ -61,7 +61,7 @@ Empty state ──type request──▶ P01 user message
          ▼
  B2 response: short intro tailored to intent/familiarity + 3 collapsed sections
    ├─ toggle any section (independent)  ── B1 detail control appears in header
-   │     Summary (default) ⇄ Standard ⇄ Detailed (per section)
+   │     Standard (default) ⇄ Summary ⇄ Detailed (per section)
    │
    └─ select text in any section → floating "Ask in Context" toolbar
       or keyboard: per-paragraph "Ask about this passage" button
@@ -104,12 +104,12 @@ Empty state ──type request──▶ P01 user message
 | 4 | Does selecting a goal submit immediately? | No. Selection is visible; "Continue" submits. "Skip for now" is always available. | Allows editing before continuing; supports agency. |
 | 5 | Editing after submit | Collapsed summary chip with "Edit"; editing regenerates the guidance intro and section emphasis but keeps section expand/level state. | Users may change their mind without losing place. |
 | 6 | How intent shapes the response | Intro sentence + "Suggested first step" line + one section marked "Suggested start" based on goal; familiarity adjusts wording (defines terms for "new"). Sections stay the same three. | Keeps scenario coherent while showing influence. |
-| 7 | Default detail level | Summary when a section first opens. | Spec default; overview first. |
+| 7 | Default detail level | Standard when a section first opens (revised from Summary). | Co-design: the student starts from Standard. |
 | 8 | Detail selector placement | Inside expanded section, right of the heading row (stacks below on narrow screens). | Close to the content it controls. |
 | 9 | Multiple sections open? | Yes, independent expansion. | Spec default; student control. |
 | 10 | Scroll on level change | No auto-scroll. Section header stays anchored (we compensate if content above changes height). | Spec: no jumping. |
 | 11 | Selection scope for Ask in Context | Only text inside assistant guidance sections. Toolbar appears above the selection; Esc dismisses. | Avoids hijacking selection elsewhere. |
-| 12 | Keyboard alternative | Each paragraph/bullet in an expanded section has an "Ask about this" icon button revealed on focus/hover (always visible on touch). | Feature does not depend on mouse selection. |
+| 12 | Keyboard alternative | Each paragraph/bullet in an expanded section has an "Ask about this" icon button revealed on focus/hover (always visible on touch). | Feature does not depend on mouse selection. | *Later revised: shown on keyboard focus only; no hover icon.*
 | 13 | Panel width | ~1/3 of content area (min 340, max 440 px) on desktop; full-height drawer under 900 px. | Spec default. |
 | 14 | Highlight lifecycle | Anchor highlight visible while panel is open; removed on close. | Spec default. |
 | 15 | Broad-question detection | Keyword heuristic (e.g. "whole paper", "outline", "plan", "next step", "start writing"); shows a quiet suggestion row with "Continue in main chat" + "Keep here". Never redirects automatically. | Spec: no speculative auto-redirect. |

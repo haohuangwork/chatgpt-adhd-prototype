@@ -188,7 +188,7 @@ const START_EXTENSIONS: Extension[] = [
     reply: [
       {
         type: 'p',
-        text: 'Of course. You can type the word here, or select it in any of my replies and choose Ask in Context — the explanation will open beside the text so you don’t lose your place.',
+        text: 'Of course. You can type the word here, or select it in any of my replies and choose Start in side chat — the explanation will open beside the text so you don’t lose your place.',
       },
     ],
   },
@@ -248,12 +248,12 @@ export function guidanceFor(variant: GuidanceVariant, intent: IntentLike, assess
     const count = assessment?.count ?? '5'
     const by = assessment?.deadline ? ` by ${assessment.deadline}` : ''
     let lead = `Here is a step-by-step plan to find ${count} peer-reviewed sources on sleep and memory${by}. It has three stages you can spread across the week — open whichever one you are on.`
-    if (intent.familiarity === 'new') lead += ' Since this topic is new to you, each stage starts with one key term.'
+    if (intent.familiarity === 'new') lead += ' Since this topic is new to you, the Detailed view lists the key terms for each stage.'
     if (intent.familiarity === 'familiar') lead += ' Since you are familiar with the topic, the Summary view may be all you need.'
     return {
       title: `Plan: ${count} peer-reviewed sources${by}`,
       lead,
-      nextStep: 'Run one search for “sleep” AND “memory” in Google Scholar and skim the first page of titles. (About 15 minutes.)',
+      nextStep: 'In stage 1 below, Search two databases, run one search for “sleep” AND “memory” in Google Scholar and skim the first page of titles. (About 15 minutes.)',
       suggested: 'search',
       sections: PLAN_SECTIONS,
       extensions: PLAN_EXTENSIONS,

@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { MessageSquareQuote, Quote } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { SectionId } from '../../content/types'
 import { useConversation, type Excerpt } from '../../state/store'
 
@@ -80,6 +79,12 @@ export function SelectionToolbar({ rootRef, onQuote }: { rootRef: React.RefObjec
   const [pending, setPending] = useState<Pending | null>(null)
   const pointerDown = useRef(false)
   const toolbarRef = useRef<HTMLDivElement>(null)
+  // Width follows the labels; measured after render so the toolbar can be centred and kept on screen.
+  const [measured, setMeasured] = useState(240)
+  useLayoutEffect(() => {
+    const w = toolbarRef.current?.offsetWidth
+    if (w) setMeasured((m) => (Math.abs(w - m) > 1 ? w : m))
+  }, [pending])
 
   const update = useCallback(() => {
     const root = rootRef.current
@@ -98,10 +103,18 @@ export function SelectionToolbar({ rootRef, onQuote }: { rootRef: React.RefObjec
       pointerDown.current = false
       window.setTimeout(update, 0)
     }
+    // Touch screens select with long-press and drag handles, which don't end in a pointerup on the text,
+    // so a settled selection change also brings up the toolbar.
+    let settle: number | undefined
     const onSelChange = () => {
       if (pointerDown.current) return
       const sel = window.getSelection()
-      if (!sel || sel.isCollapsed) setPending(null)
+      if (!sel || sel.isCollapsed) {
+        setPending(null)
+        return
+      }
+      window.clearTimeout(settle)
+      settle = window.setTimeout(update, 300)
     }
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -118,6 +131,7 @@ export function SelectionToolbar({ rootRef, onQuote }: { rootRef: React.RefObjec
     root?.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onScroll)
     return () => {
+      window.clearTimeout(settle)
       document.removeEventListener('pointerdown', onDown)
       document.removeEventListener('pointerup', onUp)
       document.removeEventListener('selectionchange', onSelChange)
@@ -129,7 +143,7 @@ export function SelectionToolbar({ rootRef, onQuote }: { rootRef: React.RefObjec
 
   if (!pending) return null
 
-  const width = 268
+  const width = measured
   const above = pending.rect.top > 120
   const top = above ? pending.rect.top - 48 : pending.rect.bottom + 8
   const left = Math.min(Math.max(pending.rect.left - width / 2, 8), window.innerWidth - width - 8)
@@ -152,18 +166,17 @@ export function SelectionToolbar({ rootRef, onQuote }: { rootRef: React.RefObjec
       ref={toolbarRef}
       role="toolbar"
       aria-label="Actions for selected text"
-      style={{ top, left, width }}
-      className="fixed z-30 flex h-10 animate-fade-in items-center rounded-full bg-surface p-1 shadow-float"
+      style={{ top, left }}
+      // 12px radius; text sits 12px from the edge (4px container + 8px button padding), no icons (design review).
+      className="fixed z-30 flex h-10 animate-fade-in items-center gap-1 rounded-[12px] bg-surface p-1 shadow-float"
       onMouseDown={(e) => e.preventDefault()}
     >
-      <button type="button" onClick={quote} className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-body-sm font-medium whitespace-nowrap text-ink hover:bg-hover">
-        <Quote className="size-4" aria-hidden="true" />
+      <button type="button" onClick={quote} className="flex h-8 items-center rounded-[8px] px-2 text-body-sm font-medium whitespace-nowrap text-ink hover:bg-hover">
         Ask ChatGPT
       </button>
       <span className="h-5 w-px bg-line" aria-hidden="true" />
-      <button type="button" onClick={ask} className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-body-sm font-semibold whitespace-nowrap text-ink hover:bg-hover">
-        <MessageSquareQuote className="size-4" aria-hidden="true" />
-        Ask in Context
+      <button type="button" onClick={ask} className="flex h-8 items-center rounded-[8px] px-2 text-body-sm font-medium whitespace-nowrap text-ink hover:bg-hover">
+        Start in side chat
       </button>
     </div>
   )

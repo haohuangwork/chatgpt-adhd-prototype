@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useReducer, useRef, type ReactNode, type RefObject } from 'react'
 import type { Block, Familiarity, Goal, GuidanceVariant, Level, SectionId } from '../content/types'
 import { mainChatReply, sideChatReply } from '../content/scenario'
-import { assessRequest, type Assessment, type Extension } from '../content/assess'
+import { assessRequest, guidanceFor, type Assessment, type Extension } from '../content/assess'
 
 /* ───────────── Types ───────────── */
 
@@ -61,7 +61,7 @@ export interface State {
   messages: Message[]
   thinking: boolean
   /** Step labels the thinking indicator walks through while a response is prepared. */
-  thinkingLabels: string[]
+  thinkingLabels: ThinkingStep[]
   intent: IntentState
   /** Result of the simulated "assess before acting" step on the first request. */
   assessment: Assessment | null
@@ -71,6 +71,8 @@ export interface State {
   context: {
     open: boolean
     excerpt: Excerpt | null
+    /** Every excerpt the student has opened a side chat on, by excerptKey — used to mark asked passages. */
+    excerpts: Record<string, Excerpt>
     threads: Record<string, SideMessage[]>
     thinking: boolean
     returnFocusId: string | null
@@ -82,12 +84,12 @@ export interface State {
 }
 
 const initialSections: Record<SectionId, SectionState> = {
-  topics: { expanded: false, level: 'summary' },
-  question: { expanded: false, level: 'summary' },
-  sources: { expanded: false, level: 'summary' },
-  search: { expanded: false, level: 'summary' },
-  screen: { expanded: false, level: 'summary' },
-  save: { expanded: false, level: 'summary' },
+  topics: { expanded: false, level: 'standard' },
+  question: { expanded: false, level: 'standard' },
+  sources: { expanded: false, level: 'standard' },
+  search: { expanded: false, level: 'standard' },
+  screen: { expanded: false, level: 'standard' },
+  save: { expanded: false, level: 'standard' },
 }
 
 const initialState: State = {
@@ -101,7 +103,7 @@ const initialState: State = {
   guidanceVariant: 'start',
   guidanceRevision: 0,
   sections: initialSections,
-  context: { open: false, excerpt: null, threads: {}, thinking: false, returnFocusId: null, reading: null },
+  context: { open: false, excerpt: null, excerpts: {}, threads: {}, thinking: false, returnFocusId: null, reading: null },
   mainQuote: null,
   announcement: '',
   scrollRequest: null,
@@ -111,7 +113,7 @@ type Action =
   | { type: 'reset' }
   | { type: 'start'; request: string }
   | { type: 'addMessage'; message: Message }
-  | { type: 'thinking'; value: boolean; labels?: string[] }
+  | { type: 'thinking'; value: boolean; labels?: ThinkingStep[] }
   | { type: 'expandSection'; id: SectionId }
   | { type: 'intent'; patch: Partial<IntentState> }
   | { type: 'bumpGuidance' }
@@ -142,7 +144,7 @@ function reducer(state: State, action: Action): State {
     case 'addMessage':
       return { ...state, messages: [...state.messages, action.message] }
     case 'thinking':
-      return { ...state, thinking: action.value, thinkingLabels: action.labels ?? (action.value ? ['Thinking'] : []) }
+      return { ...state, thinking: action.value, thinkingLabels: action.labels ?? (action.value ? THINKING_LABELS.reply : []) }
     case 'expandSection':
       return { ...state, sections: { ...state.sections, [action.id]: { ...state.sections[action.id], expanded: true } } }
     case 'intent':
@@ -171,6 +173,7 @@ function reducer(state: State, action: Action): State {
           ...state.context,
           open: true,
           excerpt: action.excerpt,
+          excerpts: { ...state.context.excerpts, [excerptKey(action.excerpt)]: action.excerpt },
           returnFocusId: action.returnFocusId,
           // Keep the original reading position if the panel is already open and the student picks another passage.
           reading: state.context.open && state.context.reading ? state.context.reading : action.reading,
@@ -221,11 +224,30 @@ function thinkDelay(kind: ThinkKind = 'reply'): number {
   return reduced ? 500 : THINK_MS[kind]
 }
 
-export const THINKING_LABELS = {
-  clarify: ['Reading your assignment', 'Thinking about how to help'],
-  guidance: ['Thinking about what you need', 'Organizing the guidance', 'Writing'],
-  inferred: ['Reading your request', 'Checking what you already told me', 'Organizing the plan'],
-  reply: ['Thinking'],
+/**
+ * Steps the thinking indicator walks through. Each step pairs a label with a Thinking Orbs state:
+ * "thinking" while the request is being understood, "working" while a structured answer is built.
+ */
+export interface ThinkingStep {
+  label: string
+  orb: 'thinking' | 'working'
+}
+export const THINKING_LABELS: Record<'clarify' | 'guidance' | 'inferred' | 'reply', ThinkingStep[]> = {
+  clarify: [
+    { label: 'Reading your assignment', orb: 'thinking' },
+    { label: 'Thinking about how to help', orb: 'thinking' },
+  ],
+  guidance: [
+    { label: 'Thinking about what you need', orb: 'thinking' },
+    { label: 'Organizing the guidance', orb: 'working' },
+    { label: 'Writing', orb: 'working' },
+  ],
+  inferred: [
+    { label: 'Reading your request', orb: 'thinking' },
+    { label: 'Checking what you already told me', orb: 'thinking' },
+    { label: 'Organizing the plan', orb: 'working' },
+  ],
+  reply: [{ label: 'Thinking', orb: 'thinking' }],
 }
 
 const VARIANT_SECTIONS: Record<GuidanceVariant, SectionId[]> = {
@@ -288,10 +310,12 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'announce', text: 'ChatGPT is preparing guidance.' })
     later(() => {
       dispatch({ type: 'thinking', value: false })
-      // Open the first section by default (Figma feedback) — unless the student already opened one in this response.
+      // Open a section by default (Figma feedback) — unless the student already opened one in this response.
+      // The open section is the one the "Next step" points to, so the two read as one instruction.
       const now = stateRef.current
       const ids = VARIANT_SECTIONS[now.guidanceVariant]
-      if (!ids.some((id) => now.sections[id].expanded)) dispatch({ type: 'expandSection', id: ids[0] })
+      const recommended = guidanceFor(now.guidanceVariant, now.intent, now.assessment).suggested
+      if (!ids.some((id) => now.sections[id].expanded)) dispatch({ type: 'expandSection', id: recommended ?? ids[0] })
       if (existing) {
         dispatch({ type: 'bumpGuidance' })
         dispatch({ type: 'announce', text: 'Guidance updated for your new choice. Section states were kept.' })
@@ -451,11 +475,12 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
           dispatch({
             type: 'addSide',
             key,
-            message: { id: uid('sa'), role: 'assistant', blocks: reply.blocks, suggestion: reply.broad ? 'shown' : undefined, question: trimmed },
+            // Every reply offers "Send it to main chat"; the student decides, not a guess about how broad the question is.
+            message: { id: uid('sa'), role: 'assistant', blocks: reply.blocks, suggestion: 'shown', question: trimmed },
           })
           dispatch({
             type: 'announce',
-            text: reply.broad ? 'Side chat replied. This may fit better in the main chat; an option to continue there is available.' : 'Side chat replied.',
+            text: 'Side chat replied. You can send it to the main chat if you want to continue there.',
           })
         }, thinkDelay('side'))
       },
