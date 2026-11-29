@@ -6,7 +6,9 @@ An interactive, high-fidelity web prototype of three redesigned ChatGPT interact
 - **B2 + B1 — Adjustable Guidance:** a section overview first, then Standard / Summary / Detailed inside any section the student opens.
 - **B3 — Ask in Context:** select a passage, ask about it in a side chat, then close the side chat and return to the same place.
 
-Everything runs locally with prepared responses. No API key and no AI model are involved.
+**Live demo:** https://haohuangwork.github.io/chatgpt-adhd-prototype/ (deployed from `main` with GitHub Pages).
+
+Everything runs in the browser with prepared responses. No API key and no AI model are involved.
 
 > All assignment content is an illustrative sample for this demo, not a real course requirement. The design directions came from secondary research, an expert interview, an accessibility evaluation, and one co-design session. They have **not** been validated through usability testing.
 
