@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronDown, Copy, FileText, ThumbsDown, ThumbsUp, X } from 'lucide-react'
+import { Check, Copy, FileText, ThumbsDown, ThumbsUp, X } from 'lucide-react'
 import { ThinkingOrb } from 'thinking-orbs'
 import { SAMPLE_ASSIGNMENT } from '../../content/scenario'
-import { THINKING_LABELS, type ThinkingStep } from '../../state/store'
+import { THINKING_LABELS, type ContinuedFrom, type ThinkingStep } from '../../state/store'
 import { IconButton } from '../ui/IconButton'
 import { cx } from '../../lib/hooks'
+import { useStreamReveal } from '../../lib/useStreamReveal'
 
-export function UserMessage({ id, text, attachment, quote, fromSideChat }: { id: string; text: string; attachment?: boolean; quote?: string; fromSideChat?: string }) {
+export function UserMessage({ id, text, attachment, quote, continued }: { id: string; text: string; attachment?: boolean; quote?: string; continued?: ContinuedFrom }) {
   return (
     <article id={id} aria-label="You said" className="flex scroll-mt-4 flex-col items-end gap-2">
       {attachment && <AssignmentCard />}
@@ -15,10 +16,18 @@ export function UserMessage({ id, text, attachment, quote, fromSideChat }: { id:
           <span className="sr-only">Quoting: </span>“{quote}”
         </p>
       )}
-      {fromSideChat && (
-        <p className="max-w-[80%] text-caption text-ink-2">
-          From side chat · about “{fromSideChat.length > 70 ? `${fromSideChat.slice(0, 70)}…` : fromSideChat}”
-        </p>
+      {continued && (
+        // Brought over from a side chat: the quoted passage and earlier side-chat questions come with it,
+        // so a short follow-up such as "Can you give me an example?" still makes sense here.
+        <div className="flex max-w-[80%] flex-col items-end gap-1 text-right">
+          <p className="text-caption font-semibold text-ink-2">Continued from Side Chat</p>
+          <p className="border-r-2 border-line-strong pr-3 text-body-sm text-ink-2">
+            <span className="sr-only">About the text: </span>“{continued.quote.length > 140 ? `${continued.quote.slice(0, 140)}…` : continued.quote}”
+          </p>
+          {continued.earlier.length > 0 && (
+            <p className="text-caption text-ink-2">Earlier in the side chat: {continued.earlier.map((q) => `“${q}”`).join(', ')}</p>
+          )}
+        </div>
       )}
       <div className="max-w-[80%] rounded-bubble bg-surface-2 px-4 py-2.5 text-body break-words whitespace-pre-wrap text-ink">{text}</div>
     </article>
@@ -46,7 +55,6 @@ export function AssignmentCard() {
         </span>
         <span className="flex items-center gap-1 text-caption text-ink-2">
           {open ? 'Hide' : 'View'}
-          <ChevronDown className={cx('size-4 transition-transform', open && 'rotate-180')} aria-hidden="true" />
         </span>
       </button>
       <div id="assignment-details" hidden={!open} className="border-t border-line-soft px-4 pt-3 pb-4">
@@ -80,10 +88,25 @@ export function AttachmentChip({ onRemove }: { onRemove(): void }) {
   )
 }
 
-export function AssistantMessage({ id, children, label = 'ChatGPT said', actions = true }: { id: string; children: ReactNode; label?: string; actions?: boolean }) {
+export function AssistantMessage({
+  id,
+  children,
+  label = 'ChatGPT said',
+  actions = true,
+  stream = true,
+}: {
+  id: string
+  children: ReactNode
+  label?: string
+  actions?: boolean
+  /** Reveal the reply word by word the first time it appears (simulated streaming). */
+  stream?: boolean
+}) {
   const ref = useRef<HTMLDivElement>(null)
+  const articleRef = useRef<HTMLElement>(null)
+  const streaming = useStreamReveal(articleRef, stream ? id : null)
   return (
-    <article id={id} aria-label={label} className="scroll-mt-4 animate-fade-in">
+    <article ref={articleRef} id={id} aria-label={label} aria-busy={streaming || undefined} className="scroll-mt-4 animate-fade-in">
       <div ref={ref}>{children}</div>
       {actions && <MessageActions getText={() => ref.current?.innerText ?? ''} />}
     </article>

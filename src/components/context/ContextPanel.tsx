@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { ArrowUp } from 'lucide-react'
 import { excerptKey, useConversation } from '../../state/store'
 import { ContentBlocks } from '../content/ContentBlocks'
@@ -6,10 +6,10 @@ import { ThinkingIndicator } from '../chat/Messages'
 import { IconButton } from '../ui/IconButton'
 import { FigmaIcon } from '../ui/FigmaIcon'
 import { cx, useMediaQuery } from '../../lib/hooks'
+import { useStreamReveal } from '../../lib/useStreamReveal'
 import sidebarIcon from '../../assets/figma/sidebar.svg'
 import closeIcon from '../../assets/figma/close-x.svg'
 import arrowCurvedRight from '../../assets/figma/arrow-curved-right.svg'
-import crossMd from '../../assets/figma/cross-md.svg'
 import composerPlus from '../../assets/figma/composer-plus.svg'
 import composerMic from '../../assets/figma/composer-mic.svg'
 
@@ -24,12 +24,13 @@ export function sideChatWidth(viewportWidth: number): number {
 /**
  * B3 — side chat (Figma 184:10913).
  * Desktop: a floating card on the right of the canvas. It does not split the page or reflow the reply.
- * Narrow screens (< 900px): a bottom sheet over a dimmed page, modal, closed with ✕, Esc or the backdrop.
- * Side-chat turns stay out of the main conversation unless the student picks "Send it to main chat".
+ * Narrow screens (< 900px): a bottom sheet over a dimmed page, modal, closed with the close button, Esc or the backdrop.
+ * Closing keeps a side chat that has messages or a draft (marker in the text) and discards a blank one.
+ * Side-chat turns stay out of the main conversation unless the student picks "Continue in main chat".
  */
 export function ContextPanel({ modal }: { modal: boolean }) {
   const { state, actions } = useConversation()
-  const { excerpt, threads, thinking } = state.context
+  const { excerpt, threads, drafts, thinking } = state.context
   useMediaQuery('(min-width: 1440px)') // re-render when crossing the width breakpoint
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
   const logRef = useRef<HTMLDivElement>(null)
@@ -76,7 +77,13 @@ export function ContextPanel({ modal }: { modal: boolean }) {
           <h2 id="side-chat-title" className="min-w-0 flex-1 text-heading3 text-ink">
             Side Chat
           </h2>
-          <IconButton label="Close side chat and return to reading" onClick={actions.closeContext} className="text-ink">
+          {/* Closing keeps a side chat that has messages or a draft; it can be reopened from the text. */}
+          <IconButton
+            label="Close side chat"
+            onClick={actions.closeContext}
+            className="text-ink"
+            tooltip={{ text: 'Close side chat', placement: 'below', align: 'end' }}
+          >
             <img src={closeIcon} alt="" aria-hidden="true" width={24} height={24} className="size-6" draggable={false} />
           </IconButton>
         </div>
@@ -94,17 +101,17 @@ export function ContextPanel({ modal }: { modal: boolean }) {
                 {m.text}
               </div>
             ) : (
-              <div key={m.id} className="flex animate-fade-in flex-col items-start gap-2">
+              <SideReply key={m.id} id={m.id} logRef={logRef}>
                 <span className="sr-only">ChatGPT answered: </span>
                 <ContentBlocks blocks={m.blocks ?? []} scope={m.id} askable={false} />
                 {m.suggestion === 'moved' ? (
-                  <p className="text-caption text-ink-2">Sent to the main chat.</p>
+                  <p className="text-caption text-ink-2">Continued in the main chat.</p>
                 ) : (
                   <button type="button" onClick={() => actions.continueInMain(m.id, m.question ?? '')} className={CHIP}>
-                    Send it to main chat
+                    Continue in main chat
                   </button>
                 )}
-              </div>
+              </SideReply>
             ),
           )}
           {thinking && <ThinkingIndicator />}
@@ -113,7 +120,7 @@ export function ContextPanel({ modal }: { modal: boolean }) {
 
       {/* Composer with the quoted passage */}
       <div className="p-4 pt-2">
-        <SideComposer key={key} quote={excerpt.text} onSend={actions.sendSide} inputRef={inputRef} />
+        <SideComposer quote={excerpt.text} value={drafts[key] ?? ''} onChange={actions.setDraft} onSend={actions.sendSide} inputRef={inputRef} />
       </div>
     </section>
   )
@@ -121,7 +128,7 @@ export function ContextPanel({ modal }: { modal: boolean }) {
   if (modal)
     return (
       <div className="fixed inset-0 z-40 flex flex-col justify-end">
-        {/* Backdrop: tapping it closes the sheet (✕ and Esc do the same for keyboard users). */}
+        {/* Backdrop: tapping it closes the sheet (the close button and Esc do the same). */}
         <div aria-hidden="true" onClick={actions.closeContext} className="absolute inset-0 animate-fade-in bg-black/30" />
         <div className="relative">{card}</div>
       </div>
@@ -137,16 +144,29 @@ export function ContextPanel({ modal }: { modal: boolean }) {
 const CHIP =
   'rounded-full border border-line bg-surface px-3 py-2 text-left text-body-sm text-ink transition-colors hover:border-line-strong hover:bg-surface-2'
 
-/** Side-chat composer from Figma (184:11688): quote banner on top, then + / text / mic / send. */
-function SideComposer({ quote, onSend, inputRef }: { quote: string; onSend(text: string): void; inputRef: RefObject<HTMLTextAreaElement | null> }) {
-  const [value, setValue] = useState('')
-  const [showQuote, setShowQuote] = useState(true)
+/**
+ * Side-chat composer from Figma (184:11688): quote banner on top, then + / text / mic / send.
+ * The draft lives in the store per side chat, so closing or switching chats keeps it.
+ * The quote is always shown: it is what the side chat is about.
+ */
+function SideComposer({
+  quote,
+  value,
+  onChange,
+  onSend,
+  inputRef,
+}: {
+  quote: string
+  value: string
+  onChange(text: string): void
+  onSend(text: string): void
+  inputRef: RefObject<HTMLTextAreaElement | null>
+}) {
   const hasText = value.trim().length > 0
 
+  // The store clears the draft once the message is added to the thread.
   const submit = () => {
-    if (!hasText) return
-    onSend(value)
-    setValue('')
+    if (hasText) onSend(value)
   }
 
   return (
@@ -157,25 +177,15 @@ function SideComposer({ quote, onSend, inputRef }: { quote: string; onSend(text:
       }}
       className="rounded-[28px] border border-[rgba(13,13,13,0.15)] bg-surface shadow-[0_4px_16px_rgba(0,0,0,0.05)] transition-colors focus-within:border-[#000000]"
     >
-      {showQuote && (
-        <div className="px-1.5 pt-1.5">
+      <div className="px-1.5 pt-1.5">
           <div className="flex h-11 items-center gap-3.5 rounded-t-[22px] rounded-b-[6px] bg-surface-2 pr-3 pl-3.5">
             <img src={arrowCurvedRight} alt="" aria-hidden="true" width={18} height={18} className="size-[18px] shrink-0" draggable={false} />
             <p className="min-w-0 flex-1 truncate text-body-sm font-medium text-ink" title={quote}>
               <span className="sr-only">Asking about: </span>
               {quote}
             </p>
-            <button
-              type="button"
-              onClick={() => setShowQuote(false)}
-              aria-label="Hide the quoted text (your questions still refer to it)"
-              className="inline-flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-hover"
-            >
-              <img src={crossMd} alt="" aria-hidden="true" width={20} height={20} className="size-5" draggable={false} />
-            </button>
           </div>
         </div>
-      )}
       <div className="flex items-center gap-2.5 p-2.5">
         <IconButton label="Add files and more" inert className="size-[34px]">
           <img src={composerPlus} alt="" aria-hidden="true" width={20} height={20} className="size-5" draggable={false} />
@@ -190,7 +200,7 @@ function SideComposer({ quote, onSend, inputRef }: { quote: string; onSend(text:
           value={value}
           placeholder="Ask follow-up"
           aria-describedby="side-composer-hint"
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
@@ -217,5 +227,19 @@ function SideComposer({ quote, onSend, inputRef }: { quote: string; onSend(text:
         )}
       </div>
     </form>
+  )
+}
+
+/** One side-chat answer. It streams in the first time it appears, keeping the newest text in view. */
+function SideReply({ id, logRef, children }: { id: string; logRef: RefObject<HTMLDivElement | null>; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const streaming = useStreamReveal(ref, id, () => {
+    const log = logRef.current
+    if (log) log.scrollTop = log.scrollHeight
+  })
+  return (
+    <div ref={ref} aria-busy={streaming || undefined} className="flex animate-fade-in flex-col items-start gap-2">
+      {children}
+    </div>
   )
 }

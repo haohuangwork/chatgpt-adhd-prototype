@@ -134,3 +134,11 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Simulated streaming (src/lib/useStreamReveal.ts): text and elements not reached yet. */
+::highlight(stream-pending) {
+  color: transparent;
+}
+[data-stream-pending] {
+  display: none !important;
+}

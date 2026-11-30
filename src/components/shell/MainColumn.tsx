@@ -65,11 +65,14 @@ export function MainColumn({ inert, floatingPanel = false }: { inert?: boolean; 
     }
     if (!state.context.open) {
       const id = state.context.returnFocusId
-      const target =
-        (id && document.getElementById(id)) ||
-        (reading?.sectionId ? document.getElementById(`section-btn-${reading.sectionId}`) : null) ||
-        mainInputRef.current
-      target?.focus({ preventScroll: true })
+      const fallback = () =>
+        (reading?.sectionId ? document.getElementById(`section-btn-${reading.sectionId}`) : null) || mainInputRef.current
+      const el = id ? document.getElementById(id) : null
+      if (el) el.focus({ preventScroll: true })
+      else if (id?.startsWith('asked-'))
+        // A kept side chat's marker is placed after layout measurement, one frame later.
+        requestAnimationFrame(() => (document.getElementById(id) ?? fallback())?.focus({ preventScroll: true }))
+      else fallback()?.focus({ preventScroll: true })
     }
   }, [state.context.open, state.context.reading, state.context.returnFocusId, scrollRef])
 
@@ -142,10 +145,10 @@ export function MainColumn({ inert, floatingPanel = false }: { inert?: boolean; 
       <div ref={scrollRef} id="conversation" className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]" tabIndex={-1}>
         <div className={`${COLUMN} flex flex-col gap-8 pt-6 pb-16 transition-transform duration-300 ease-out`} style={columnStyle} data-selectable-root>
           {state.messages.map((m) => {
-            if (m.role === 'user') return <UserMessage key={m.id} id={m.id} text={m.text} attachment={m.attachment} quote={m.quote} fromSideChat={m.fromSideChat} />
+            if (m.role === 'user') return <UserMessage key={m.id} id={m.id} text={m.text} attachment={m.attachment} quote={m.quote} continued={m.continued} />
             if (m.kind === 'clarify')
               return (
-                <AssistantMessage key={m.id} id={m.id} actions={false}>
+                <AssistantMessage key={m.id} id={m.id} actions={false} stream={false}>
                   <SupportIntentPrompt />
                 </AssistantMessage>
               )

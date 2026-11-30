@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { SectionId } from '../../content/types'
-import { useConversation, type Excerpt } from '../../state/store'
+import { FROM_SELECTION, useConversation, type Excerpt } from '../../state/store'
 
 interface Pending {
   excerpt: Excerpt
@@ -152,7 +152,9 @@ export function SelectionToolbar({ rootRef, onQuote }: { rootRef: React.RefObjec
     const p = pending
     setPending(null)
     window.getSelection()?.removeAllRanges()
-    actions.openContext(p.excerpt, `ask-btn-${p.excerpt.passageId}`)
+    // The toolbar is gone once the side chat opens; on close, focus returns to the side chat's marker
+    // (if kept) or the passage's own side-chat button.
+    actions.openContext(p.excerpt, FROM_SELECTION)
   }
   const quote = () => {
     const p = pending

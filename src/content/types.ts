@@ -15,9 +15,9 @@ export type Block =
 
 export type Level = 'summary' | 'standard' | 'detailed'
 export const LEVELS: { value: Level; label: string }[] = [
-  // Standard first: it is the default and where students start (co-design).
-  { value: 'standard', label: 'Standard' },
+  // Ordered from least to most detail. Standard (the middle) is the default each section opens at.
   { value: 'summary', label: 'Summary' },
+  { value: 'standard', label: 'Standard' },
   { value: 'detailed', label: 'Detailed' },
 ]
 

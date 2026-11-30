@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useReducer, useRef, type ReactNode, type RefObject } from 'react'
 import type { Block, Familiarity, Goal, GuidanceVariant, Level, SectionId } from '../content/types'
-import { mainChatReply, sideChatReply } from '../content/scenario'
+import { continuedReply, mainChatReply, sideChatReply } from '../content/scenario'
 import { assessRequest, guidanceFor, type Assessment, type Extension } from '../content/assess'
 
 /* ───────────── Types ───────────── */
@@ -18,10 +18,18 @@ export interface IntentState {
 }
 
 export type Message =
-  | { id: string; role: 'user'; text: string; attachment?: boolean; quote?: string; fromSideChat?: string }
+  | { id: string; role: 'user'; text: string; attachment?: boolean; quote?: string; continued?: ContinuedFrom }
   | { id: string; role: 'assistant'; kind: 'clarify' }
   | { id: string; role: 'assistant'; kind: 'guidance' }
   | { id: string; role: 'assistant'; kind: 'blocks'; blocks: Block[] }
+
+/** What a question brought over from a side chat carries, so the main chat keeps its context. */
+export interface ContinuedFrom {
+  /** The quoted passage the side chat was about. */
+  quote: string
+  /** Earlier side-chat questions in that thread (the context an elliptical follow-up depends on). */
+  earlier: string[]
+}
 
 export interface Excerpt {
   passageId: string
@@ -74,6 +82,8 @@ export interface State {
     /** Every excerpt the student has opened a side chat on, by excerptKey — used to mark asked passages. */
     excerpts: Record<string, Excerpt>
     threads: Record<string, SideMessage[]>
+    /** Unsent text per side chat, by excerptKey. Kept only for this page session. */
+    drafts: Record<string, string>
     thinking: boolean
     returnFocusId: string | null
     reading: ReadingPosition | null
@@ -103,7 +113,7 @@ const initialState: State = {
   guidanceVariant: 'start',
   guidanceRevision: 0,
   sections: initialSections,
-  context: { open: false, excerpt: null, excerpts: {}, threads: {}, thinking: false, returnFocusId: null, reading: null },
+  context: { open: false, excerpt: null, excerpts: {}, threads: {}, drafts: {}, thinking: false, returnFocusId: null, reading: null },
   mainQuote: null,
   announcement: '',
   scrollRequest: null,
@@ -127,12 +137,34 @@ type Action =
   | { type: 'addSide'; key: string; message: SideMessage }
   | { type: 'patchSide'; key: string; id: string; patch: Partial<SideMessage> }
   | { type: 'sideThinking'; value: boolean }
+  | { type: 'setDraft'; key: string; text: string }
   | { type: 'mainQuote'; quote: string | null }
   | { type: 'announce'; text: string }
   | { type: 'scrollTo'; id: string }
 
 export function excerptKey(e: Excerpt): string {
   return `${e.passageId}|${e.start}|${e.end}`
+}
+
+/** Return-focus id used by the selection toolbar, which is gone by the time the side chat closes. */
+export const FROM_SELECTION = '@selection'
+
+/**
+ * A side chat is worth keeping once it has a message or a non-blank draft. Whitespace-only drafts and
+ * drafts typed then deleted count as blank, so an empty side chat leaves nothing behind.
+ */
+export function sideChatHasContent(ctx: State['context'], key: string): boolean {
+  return (ctx.threads[key]?.length ?? 0) > 0 || (ctx.drafts[key] ?? '').trim().length > 0
+}
+
+/** Drop a blank side chat (its excerpt and draft) so no marker is left in the text. */
+function pruneIfBlank(ctx: State['context'], key: string | null): State['context'] {
+  if (!key || sideChatHasContent(ctx, key)) return ctx
+  const excerpts = { ...ctx.excerpts }
+  const drafts = { ...ctx.drafts }
+  delete excerpts[key]
+  delete drafts[key]
+  return { ...ctx, excerpts, drafts }
 }
 
 function reducer(state: State, action: Action): State {
@@ -166,11 +198,15 @@ function reducer(state: State, action: Action): State {
     }
     case 'setLevel':
       return { ...state, sections: { ...state.sections, [action.id]: { ...state.sections[action.id], level: action.level } } }
-    case 'openContext':
+    case 'openContext': {
+      const prevKey = state.context.open && state.context.excerpt ? excerptKey(state.context.excerpt) : null
+      const nextKey = excerptKey(action.excerpt)
+      // Switching to another side chat applies the same keep/discard rule to the one being left.
+      const base = prevKey && prevKey !== nextKey ? pruneIfBlank(state.context, prevKey) : state.context
       return {
         ...state,
         context: {
-          ...state.context,
+          ...base,
           open: true,
           excerpt: action.excerpt,
           excerpts: { ...state.context.excerpts, [excerptKey(action.excerpt)]: action.excerpt },
@@ -179,16 +215,24 @@ function reducer(state: State, action: Action): State {
           reading: state.context.open && state.context.reading ? state.context.reading : action.reading,
         },
       }
-    case 'closeContext':
+    }
+    case 'closeContext': {
+      // Closing keeps a side chat with content (it gets a marker in the text) and discards a blank one.
+      const e = state.context.excerpt
+      const key = e ? excerptKey(e) : null
+      const kept = key ? sideChatHasContent(state.context, key) : false
+      let focusId = action.returnFocusId ?? state.context.returnFocusId
+      if (e && (focusId === FROM_SELECTION || (!kept && focusId?.startsWith('asked-')))) {
+        // Back to where the side chat lives in the text: its marker if kept, otherwise the passage's own button.
+        focusId = kept ? `asked-${key}` : `ask-btn-${e.passageId}`
+      }
       return {
         ...state,
-        context: {
-          ...state.context,
-          open: false,
-          thinking: false,
-          returnFocusId: action.returnFocusId ?? state.context.returnFocusId,
-        },
+        context: { ...pruneIfBlank(state.context, key), open: false, thinking: false, returnFocusId: focusId },
       }
+    }
+    case 'setDraft':
+      return { ...state, context: { ...state.context, drafts: { ...state.context.drafts, [action.key]: action.text } } }
     case 'addSide': {
       const thread = state.context.threads[action.key] ?? []
       return { ...state, context: { ...state.context, threads: { ...state.context.threads, [action.key]: [...thread, action.message] } } }
@@ -274,6 +318,7 @@ interface Actions {
   setLevel(id: SectionId, level: Level): void
   openContext(excerpt: Excerpt, returnFocusId: string | null): void
   closeContext(): void
+  setDraft(text: string): void
   sendSide(text: string): void
   keepSuggestion(messageId: string): void
   continueInMain(messageId: string, question: string): void
@@ -457,8 +502,21 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
       },
 
       closeContext() {
+        const s = stateRef.current
+        const e = s.context.excerpt
+        const kept = e ? sideChatHasContent(s.context, excerptKey(e)) : false
         dispatch({ type: 'closeContext' })
-        dispatch({ type: 'announce', text: 'Side chat closed. Returned to your reading position.' })
+        dispatch({
+          type: 'announce',
+          text: kept
+            ? 'Side chat closed. It is kept next to the text, so you can reopen it. Returned to your reading position.'
+            : 'Side chat closed. Returned to your reading position.',
+        })
+      },
+
+      setDraft(text) {
+        const e = stateRef.current.context.excerpt
+        if (e) dispatch({ type: 'setDraft', key: excerptKey(e), text })
       },
 
       sendSide(text) {
@@ -468,19 +526,22 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
         if (!excerpt || !trimmed) return
         const key = excerptKey(excerpt)
         dispatch({ type: 'addSide', key, message: { id: uid('su'), role: 'user', text: trimmed } })
+        // Clear this side chat's draft only once the message is in the thread.
+        dispatch({ type: 'setDraft', key, text: '' })
         dispatch({ type: 'sideThinking', value: true })
         later(() => {
-          const reply = sideChatReply(trimmed, excerpt.text, excerpt.sectionId)
+          const earlier = (stateRef.current.context.threads[key] ?? []).filter((m) => m.role === 'user' && m.text).map((m) => m.text!).slice(0, -1)
+          const reply = sideChatReply(trimmed, excerpt.text, excerpt.sectionId, earlier)
           dispatch({ type: 'sideThinking', value: false })
           dispatch({
             type: 'addSide',
             key,
-            // Every reply offers "Send it to main chat"; the student decides, not a guess about how broad the question is.
+            // Every reply offers "Continue in main chat"; the student decides, not a guess about how broad the question is.
             message: { id: uid('sa'), role: 'assistant', blocks: reply.blocks, suggestion: 'shown', question: trimmed },
           })
           dispatch({
             type: 'announce',
-            text: 'Side chat replied. You can send it to the main chat if you want to continue there.',
+            text: 'Side chat replied. You can continue in the main chat if you want to.',
           })
         }, thinkDelay('side'))
       },
@@ -495,13 +556,26 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
         const s = stateRef.current
         const e = s.context.excerpt
         if (!e) return
-        dispatch({ type: 'patchSide', key: excerptKey(e), id: messageId, patch: { suggestion: 'moved' } })
+        const key = excerptKey(e)
+        const thread = s.context.threads[key] ?? []
+        // The side-chat questions asked before this one: what an elliptical follow-up ("an example?") refers to.
+        const replyIndex = thread.findIndex((m) => m.id === messageId)
+        const askedBefore = thread.slice(0, replyIndex).filter((m) => m.role === 'user' && m.text).map((m) => m.text!)
+        const earlier = askedBefore.slice(0, -1)
+        // The side chat (and its history) stays; it is only closed, with its marker in the text.
+        dispatch({ type: 'patchSide', key, id: messageId, patch: { suggestion: 'moved' } })
         dispatch({ type: 'closeContext', returnFocusId: 'main-composer-input' })
         const userId = uid('u')
-        dispatch({ type: 'addMessage', message: { id: userId, role: 'user', text: question, fromSideChat: e.text } })
+        dispatch({ type: 'addMessage', message: { id: userId, role: 'user', text: question, continued: { quote: e.text, earlier } } })
         dispatch({ type: 'scrollTo', id: userId })
-        dispatch({ type: 'announce', text: 'Question moved to the main chat.' })
-        sendMainReply(question)
+        dispatch({ type: 'announce', text: 'Question continued in the main chat, with the quoted text from the side chat.' })
+        dispatch({ type: 'thinking', value: true })
+        later(() => {
+          const reply = continuedReply(question, e.text, e.sectionId, earlier)
+          dispatch({ type: 'thinking', value: false })
+          dispatch({ type: 'addMessage', message: { id: uid('a'), role: 'assistant', kind: 'blocks', blocks: reply.blocks } })
+          dispatch({ type: 'announce', text: 'ChatGPT replied.' })
+        })
       },
 
       setMainQuote(quote) {

@@ -125,11 +125,12 @@ export function guidanceIntro(intent: IntentLike): { lead: string; nextStep: str
 
 /*
  * Three detail levels, written separately (design review, Figma 184:12050):
- *  - Summary: one short paragraph (about three lines) plus a small table or flow. Co-design: a
- *    paragraph keeps the context that bullets lose; the visual gives the structure at a glance.
+ *  - Summary: one sentence (the takeaway) plus a small table or flow. Co-design: a sentence keeps the
+ *    context that bullets lose; the visual gives the structure at a glance. Kept to one sentence so it
+ *    reads at a glance and is clearly shorter than Standard.
  *  - Standard: the default when a section opens (co-design: where the student starts) — a paragraph,
- *    bullet points, an example.
- *  - Detailed: the full reasoning, plus a "Terms in this section" glossary (co-design: Detailed is
+ *    as many steps as the task really has (none, two, four…; not a fixed three), and an example.
+ *  - Detailed: the full reasoning, plus a "Terms in this section" glossary at the end of the section (co-design: Detailed is
  *    opened mainly to look up unfamiliar terms, and a glossary is faster than searching long text).
  */
 export const SECTIONS: SectionContent[] = [
@@ -141,7 +142,7 @@ export const SECTIONS: SectionContent[] = [
       summary: [
         {
           type: 'p',
-          text: 'Pick a topic you are curious about, small enough for one paper, and backed by research — sleep and memory fits all three. Try listing two or three ideas and starring the one you would most enjoy reading about.',
+          text: 'Pick a topic you’re curious about, small enough for one paper, with research behind it.',
         },
         {
           type: 'table',
@@ -155,27 +156,17 @@ export const SECTIONS: SectionContent[] = [
         },
       ],
       standard: [
-        { type: 'p', text: 'Choosing a topic is easier when you compare a few concrete ideas instead of searching everything at once. Check each idea against three questions:' },
+        { type: 'p', text: 'Choosing a topic is easier when you compare a few concrete ideas instead of searching everything at once.' },
         {
-          type: 'ul',
+          type: 'ol',
           items: [
-            [{ b: 'Interest:' }, ' Would you enjoy reading eight to ten articles about it?'],
-            [{ b: 'Scope:' }, ' Can you describe it in one sentence?'],
-            [{ b: 'Sources:' }, ' Does a quick database search return peer-reviewed studies?'],
+            'Write down two or three ideas you are curious about.',
+            'For each one, ask: would I enjoy reading about it, can I say it in one sentence, and does a quick search find peer-reviewed studies?',
           ],
         },
         { type: 'p', text: [{ b: 'Example: ' }, '“Sleep and memory” does well on all three — it is relatable, focused, and widely studied.'] },
       ],
       detailed: [
-        {
-          type: 'glossary',
-          label: 'Terms in this section',
-          items: [
-            ['Scope', 'How much ground the paper covers.'],
-            ['Peer-reviewed', 'Checked by other researchers before a journal published it.'],
-            ['Variable', 'Something researchers measure, such as hours of sleep.'],
-          ],
-        },
         {
           type: 'p',
           text: 'Choosing a topic is easier when you compare a few concrete ideas side by side. It also makes the decision feel smaller: you are picking from three options, not from everything. Judge each idea on four points:',
@@ -201,6 +192,15 @@ export const SECTIONS: SectionContent[] = [
             [{ b: 'Social media and mood' }, ' — very broad; it would need narrowing first.'],
           ],
         },
+        {
+          type: 'glossary',
+          label: 'Terms in this section',
+          items: [
+            ['Scope', 'How much ground the paper covers.'],
+            ['Peer-reviewed', 'Checked by other researchers before a journal published it.'],
+            ['Variable', 'Something researchers measure, such as hours of sleep.'],
+          ],
+        },
       ],
     },
   },
@@ -212,7 +212,7 @@ export const SECTIONS: SectionContent[] = [
       summary: [
         {
           type: 'p',
-          text: 'Your research question is the one thing your paper answers: who you study and the two things you connect. Try one sentence starting with “How is…” that names students, sleep, and memory.',
+          text: 'Write one “How is…” question that names students, sleep, and memory.',
         },
         { type: 'flow', label: 'Build the question in steps', steps: ['Topic: sleep and memory', 'Who: university students', 'Connect sleep and memory', 'Your question'] },
       ],
@@ -227,22 +227,12 @@ export const SECTIONS: SectionContent[] = [
             [{ b: 'Name your topic:' }, ' sleep and memory.'],
             [{ b: 'Add who you are studying:' }, ' university students.'],
             [{ b: 'Decide what you will connect:' }, ' how long students sleep and how well they remember information.'],
+            [{ b: 'Write it as one question:' }, ' start with “How” so it can’t be answered with yes or no.'],
           ],
         },
         { type: 'p', text: [{ b: 'Example: ' }, '“How does sleep affect memory in university students?”'] },
       ],
       detailed: [
-        {
-          type: 'glossary',
-          label: 'Terms in this section',
-          items: [
-            ['Population', 'The group of people you study.'],
-            ['Variable', 'Something researchers measure.'],
-            ['Sleep duration', 'Hours of sleep per night.'],
-            ['Memory recall', 'How much information someone can bring back later, often tested with a word list.'],
-            ['Peer-reviewed', 'Checked by other researchers before a journal published it.'],
-          ],
-        },
         {
           type: 'p',
           text: 'A research question gives your paper one clear focus. A strong one names a population, the variables, and the relationship between them. Avoid yes-or-no wording — it tends to produce a short answer rather than a discussion.',
@@ -265,6 +255,17 @@ export const SECTIONS: SectionContent[] = [
           ],
         },
         { type: 'p', text: [{ b: 'Illustrative question: ' }, '“How is sleep duration related to memory recall among university students?”'] },
+        {
+          type: 'glossary',
+          label: 'Terms in this section',
+          items: [
+            ['Population', 'The group of people you study.'],
+            ['Variable', 'Something researchers measure.'],
+            ['Sleep duration', 'Hours of sleep per night.'],
+            ['Memory recall', 'How much information someone can bring back later, often tested with a word list.'],
+            ['Peer-reviewed', 'Checked by other researchers before a journal published it.'],
+          ],
+        },
       ],
     },
   },
@@ -276,9 +277,9 @@ export const SECTIONS: SectionContent[] = [
       summary: [
         {
           type: 'p',
-          text: 'Find five peer-reviewed studies in your library’s databases, checking each study’s short summary before you keep it. Start by searching “sleep duration” AND “memory recall.”',
+          text: 'Find at least five peer-reviewed studies, checking each summary before you keep it.',
         },
-        { type: 'flow', label: 'Finding sources at a glance', steps: ['Search a database', 'Check the summary', 'Keep 5 studies'] },
+        { type: 'flow', label: 'Finding sources at a glance', steps: ['Search a database', 'Check the summary', 'Keep at least 5 studies'] },
       ],
       standard: [
         {
@@ -289,23 +290,14 @@ export const SECTIONS: SectionContent[] = [
           type: 'ol',
           items: [
             'Search a database such as PsycINFO or Google Scholar with your two key terms.',
+            'Turn on the “peer-reviewed” filter.',
             'Read each abstract to check that the study looks at both sleep and memory.',
-            'Save three to five relevant studies and note why each one fits.',
+            'Save at least five relevant studies and note why each one fits.',
           ],
         },
         { type: 'p', text: [{ b: 'Example search: ' }, '“sleep duration” AND “memory recall” AND “college students”'] },
       ],
       detailed: [
-        {
-          type: 'glossary',
-          label: 'Terms in this section',
-          items: [
-            ['Peer-reviewed', 'Checked by other researchers before a journal published it.'],
-            ['Database', 'A searchable collection of academic articles, such as PsycINFO or Google Scholar.'],
-            ['Abstract', 'The one-paragraph summary at the top of a study.'],
-            ['AND / OR', 'AND finds studies with both terms; OR accepts either one.'],
-          ],
-        },
         {
           type: 'p',
           text: 'The sample assignment asks for at least five peer-reviewed studies. The steps below help you judge whether what you find is relevant and whether you have enough.',
@@ -334,6 +326,16 @@ export const SECTIONS: SectionContent[] = [
             'use OR inside brackets to catch related wording, for example “sleep duration” AND (“memory recall” OR “memory consolidation”).',
           ],
         },
+        {
+          type: 'glossary',
+          label: 'Terms in this section',
+          items: [
+            ['Peer-reviewed', 'Checked by other researchers before a journal published it.'],
+            ['Database', 'A searchable collection of academic articles, such as PsycINFO or Google Scholar.'],
+            ['Abstract', 'The one-paragraph summary at the top of a study.'],
+            ['AND / OR', 'AND finds studies with both terms; OR accepts either one.'],
+          ],
+        },
       ],
     },
   },
@@ -357,7 +359,7 @@ const ENOUGH_SOURCES: Block[] = [
     type: 'ul',
     items: [
       'Count how many studies actually look at both sleep and memory.',
-      'If at least five fit, you likely have enough — the sample assignment asks for five.',
+      'If at least five fit, you likely have enough — the sample assignment asks for at least five.',
       'If you find fewer, broaden your keywords (for example, “sleep” AND “memory”) or widen the group to “young adults.”',
     ],
   },
@@ -415,7 +417,7 @@ const QUESTION_HELP: Block[] = [
 const BROAD_SIDE: Block[] = [
   {
     type: 'p',
-    text: 'That is a bigger question about your whole paper. Briefly: once you have a question and three to five sources, sketch an outline — introduction, what the studies found, what it means for students, and a conclusion.',
+    text: 'That is a bigger question about your whole paper. Briefly: once you have a question and at least five sources, sketch an outline — introduction, what the studies found, what it means for students, and a conclusion.',
   },
 ]
 
@@ -426,7 +428,7 @@ export const PLAN_RESPONSE: Block[] = [
     items: [
       'Pick your topic — for example, sleep and memory.',
       'Write a draft research question. You can revise it later.',
-      'Find and save three to five peer-reviewed studies.',
+      'Find and save at least five peer-reviewed studies.',
       'Sketch an outline: introduction, what the studies found, what it means for students, conclusion.',
     ],
   },
@@ -482,8 +484,10 @@ export interface PreparedReply {
 }
 
 /** Deterministic reply for the B3 side chat. */
-export function sideChatReply(question: string, excerpt: string, sectionId?: SectionId): PreparedReply {
+export function sideChatReply(question: string, excerpt: string, sectionId?: SectionId, earlier: string[] = []): PreparedReply {
   const q = question.toLowerCase()
+  // A short "example?" follow-up is about what was asked before in this side chat.
+  if (/example|for instance/.test(q) && earlier.length) return { blocks: exampleFor(earlier, excerpt, sectionId), broad: false, prepared: true }
   if (isBroadQuestion(q)) return { blocks: BROAD_SIDE, broad: true, prepared: true }
   if (/enough|how many|sufficient|too few/.test(q) && /source|stud|article|paper|result/.test(q)) return { blocks: ENOUGH_SOURCES, broad: false, prepared: true }
   if (/peer.?review|scholarly/.test(q)) return { blocks: PEER_REVIEWED, broad: false, prepared: true }
@@ -504,6 +508,78 @@ export function sideChatReply(question: string, excerpt: string, sectionId?: Sec
     broad: false,
     prepared: false,
   }
+}
+
+/* Worked examples for a short follow-up such as "Can you give me an example?", by what it refers to. */
+const EXAMPLES: [RegExp, Block[]][] = [
+  [
+    /peer.?review|scholarly/i,
+    [
+      {
+        type: 'p',
+        text: 'Example: a psychology journal receives a study on sleep and recall. Two or three other researchers read it, ask the authors to explain how they measured sleep, and only then does the journal publish it. That published study counts as peer-reviewed; a blog post about the same study does not.',
+      },
+    ],
+  ],
+  [
+    /abstract/i,
+    [
+      {
+        type: 'p',
+        text: 'Example abstract (illustrative): “120 university students logged their sleep for one week and then completed a word-recall test. Students who slept fewer than six hours recalled fewer words.” In two sentences you know who was studied, what was measured, and the main finding.',
+      },
+    ],
+  ],
+  [/variable|measur/i, VARIABLES],
+  [
+    /keyword|search term|search|database|results/i,
+    [
+      {
+        type: 'p',
+        text: 'Example: “sleep” AND “memory” gives thousands of results. Adding AND “university students” narrows it to studies about your group. If that gives almost nothing, swap “memory” for “learning.”',
+      },
+    ],
+  ],
+  [/research question|wording|question/i, QUESTION_HELP],
+]
+
+/** What an example should illustrate: the latest earlier side-chat question first, then the quoted passage. */
+function exampleFor(earlier: string[], excerpt: string, sectionId?: SectionId): Block[] {
+  for (const source of [...[...earlier].reverse(), excerpt]) {
+    const hit = EXAMPLES.find(([re]) => re.test(source))
+    if (hit) return hit[1]
+  }
+  return sectionExample(sectionId)
+}
+
+function isElliptical(q: string): boolean {
+  return /\b(example|another one|for instance|more detail|say more|simpler|that|this|it)\b/i.test(q) && q.trim().split(/\s+/).length <= 9
+}
+
+/**
+ * Reply for a question the student chose to continue in the main chat from a side chat.
+ * It answers with the side chat's context (quoted passage and earlier side-chat questions), so a short
+ * follow-up is not treated as a new, context-free message.
+ */
+export function continuedReply(question: string, excerpt: string, sectionId: SectionId | undefined, earlier: string[]): PreparedReply {
+  const short = excerpt.length > 80 ? `${excerpt.slice(0, 80)}…` : excerpt
+  const lastEarlier = earlier[earlier.length - 1]
+  const intro: Block = {
+    type: 'p',
+    text: lastEarlier
+      ? `Continuing from your side chat about “${short}”, where you asked “${lastEarlier}”:`
+      : `Continuing from your side chat about “${short}”:`,
+  }
+  let body: Block[]
+  if (/example|for instance/i.test(question)) {
+    body = exampleFor(earlier, excerpt, sectionId)
+  } else {
+    const direct = sideChatReply(question, excerpt, sectionId)
+    if (direct.prepared) body = direct.blocks
+    else if (isElliptical(question) && lastEarlier) body = sideChatReply(lastEarlier, excerpt, sectionId).blocks
+    else body = direct.blocks
+  }
+  return { blocks: [intro, ...body], broad: false, prepared: true }
 }
 
 /** Deterministic reply for the main conversation after guidance exists. */

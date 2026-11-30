@@ -11,7 +11,7 @@ import { PLAN_SECTIONS } from './sourcesPlan'
  *   2. Fill in what the student already said (and keep the evidence, so it can be shown).
  *   3. Ask (A1) only if a gap would meaningfully change the answer. Here that is the goal:
  *      without it, every answer is a guess. Missing familiarity or requirements are low impact —
- *      the response can start at Summary and use general advice.
+ *      the response can start at Standard and use general advice.
  */
 
 export interface UnderstoodItem {
@@ -113,7 +113,7 @@ export function assessRequest(text: string): Assessment {
   }
   const famMatch = newM ?? familiarM ?? littleM
   if (familiarity) understood.push({ label: 'Experience', value: famValue, evidence: famMatch?.[0].trim() })
-  else gaps.push({ label: 'How familiar you are', handling: 'Each section starts at Summary; you can switch to more detail any time.' })
+  else gaps.push({ label: 'How familiar you are', handling: 'Each section starts at Standard; you can switch to Summary or Detailed any time.' })
 
   /* ── Requirements ── */
   const reqs: string[] = []

@@ -3,7 +3,7 @@ import { MessageSquareQuote } from 'lucide-react'
 import type { Block, Rich } from '../../content/types'
 import { richToText } from '../../content/types'
 import type { SectionId } from '../../content/types'
-import { excerptKey, useConversation } from '../../state/store'
+import { excerptKey, sideChatHasContent, useConversation } from '../../state/store'
 import { cx } from '../../lib/hooks'
 import commentIcon from '../../assets/figma/comment.svg'
 
@@ -72,7 +72,7 @@ export function renderRich(rich: Rich, marks: TextMark[] = [], handlers: MarkHan
                 }
               : undefined
           }
-          title={!mark.active && handlers.onActivate ? 'Open your side chat about this text' : undefined}
+          title={!mark.active && handlers.onActivate ? 'Open the side chat about this text' : undefined}
           className={cx(
             'rounded-[2px] text-inherit transition-colors',
             on ? MARK_ON : 'bg-transparent',
@@ -116,8 +116,8 @@ export function Passage({ id, rich, as: Tag = 'p', sectionId, askable = true, cl
 
   const { open, excerpt, excerpts, threads } = state.context
   const activeKey = open && excerpt?.passageId === id ? excerptKey(excerpt) : null
-  // Excerpts in this passage that have at least one question asked.
-  const asked = Object.entries(excerpts).filter(([key, e]) => e.passageId === id && (threads[key]?.length ?? 0) > 0)
+  // Excerpts in this passage with a kept side chat: at least one message, or a non-blank draft.
+  const asked = Object.entries(excerpts).filter(([key, e]) => e.passageId === id && sideChatHasContent(state.context, key))
   const marks: TextMark[] = asked.map(([key, e]) => ({ key, start: e.start, end: e.end, active: key === activeKey }))
   if (activeKey && excerpt && !marks.some((m) => m.key === activeKey)) marks.push({ key: activeKey, start: excerpt.start, end: excerpt.end, active: true })
   const askedSignature = asked.map(([k]) => k).join(',')
@@ -162,18 +162,24 @@ export function Passage({ id, rich, as: Tag = 'p', sectionId, askable = true, cl
           },
         })}
       </span>
-      {/* Keyboard-only alternative to selecting text: invisible to pointer users (design review removed the
-          hover icon), it appears when reached with Tab. Zero-width anchor so it never forces a line wrap. */}
+      {/* Keyboard alternative to selecting text: invisible to pointer users (design review removed the
+          hover icon), it appears when reached with Tab. Zero-width anchor so it never forces a line wrap.
+          It is visible on keyboard focus and clickable while focused (:focus, not :focus-visible), and a mouse press does not
+          move focus away: before, pressing the mouse on it could drop its focus-visible state (Safari moves
+          focus off buttons on mousedown), so it turned pointer-events:none mid-click and the click was lost. */}
       <span className="relative inline-block h-[1em] w-0 align-baseline select-none">
         <button
           id={btnId}
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => actions.openContext({ passageId: id, sectionId, text: full, start: 0, end: full.length }, btnId)}
           aria-label={`Start a side chat about: “${shortLabel}…”`}
           title="Start a side chat about this passage"
           className={cx(
             'absolute top-1/2 left-1 inline-flex size-6 -translate-y-[40%] items-center justify-center rounded-md text-ink-2',
-            'pointer-events-none opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:bg-hover focus-visible:text-ink',
+            // Shown only for keyboard focus: after a mouse user closes a blank side chat, focus returns here
+            // but the icon stays hidden. Clickability still follows :focus (see above).
+            'pointer-events-none opacity-0 focus:pointer-events-auto focus-visible:bg-hover focus-visible:text-ink focus-visible:opacity-100',
           )}
         >
           <MessageSquareQuote className="size-4" aria-hidden="true" />
@@ -186,6 +192,9 @@ export function Passage({ id, rich, as: Tag = 'p', sectionId, askable = true, cl
         const sameLineBefore = asked.slice(0, i).filter(([k]) => iconTops[k] === top).length
         const preview = e.text.length > 48 ? `${e.text.slice(0, 48)}…` : e.text
         const iconId = `asked-${key}`
+        // A side chat with messages reopens as it was; one with only a draft resumes that draft.
+        const hasMessages = (threads[key]?.length ?? 0) > 0
+        const verb = hasMessages ? 'Reopen side chat' : 'Resume draft'
         return (
           <button
             key={key}
@@ -196,8 +205,8 @@ export function Passage({ id, rich, as: Tag = 'p', sectionId, askable = true, cl
             onMouseLeave={() => setHoverKey(null)}
             onFocus={() => setHoverKey(key)}
             onBlur={() => setHoverKey(null)}
-            aria-label={`Open your side chat about “${preview}”`}
-            title="Open your side chat about this text"
+            aria-label={`${verb} about “${preview}”`}
+            title={verb}
             style={{ top: top - 1, marginRight: sameLineBefore * 30 }}
             className={cx(
               // Inside the reserved right space on narrow screens; in the page margin when there is room (Figma 184:11664).

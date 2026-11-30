@@ -3,8 +3,8 @@ import type { SectionContent } from './types'
 /**
  * Demo 2 response: a step-by-step plan for finding five peer-reviewed sources by Friday.
  * Same B2 + B1 structure and level rules as the getting-started guidance:
- * Summary = ~3-line paragraph + table/flow, Standard = paragraph + bullets + example (default),
- * Detailed = full reasoning + a "Terms in this section" glossary.
+ * Summary = one sentence + table/flow, Standard = paragraph + as many steps as the task needs + example (default),
+ * Detailed = full reasoning, then a "Terms in this section" glossary at the end.
  * Illustrative content only.
  */
 export const PLAN_SECTIONS: SectionContent[] = [
@@ -16,7 +16,7 @@ export const PLAN_SECTIONS: SectionContent[] = [
       summary: [
         {
           type: 'p',
-          text: 'Search Google Scholar and PsycINFO for studies on sleep and memory, and list 10 to 15 titles without reading them yet. Start with “sleep” AND “memory” in Google Scholar.',
+          text: 'List 10–15 study titles from Google Scholar and PsycINFO — don’t read them yet.',
         },
         { type: 'flow', label: 'Searching at a glance', steps: ['Google Scholar', 'PsycINFO', 'List 10–15 titles'] },
       ],
@@ -25,24 +25,13 @@ export const PLAN_SECTIONS: SectionContent[] = [
         {
           type: 'ol',
           items: [
-            'Search “sleep” AND “memory” in Google Scholar.',
-            'Repeat the search in PsycINFO through your library website.',
+            'Search “sleep” AND “memory” in Google Scholar, then repeat it in PsycINFO through your library website.',
             'Copy promising titles into one list. Don’t read them fully yet.',
           ],
         },
         { type: 'p', text: [{ b: 'Example search: ' }, '“sleep duration” AND “memory” AND “students”'] },
       ],
       detailed: [
-        {
-          type: 'glossary',
-          label: 'Terms in this section',
-          items: [
-            ['Database', 'A searchable collection of academic articles.'],
-            ['PsycINFO', 'A psychology database, usually free through your university library.'],
-            ['Peer-reviewed', 'Checked by other researchers before a journal published it.'],
-            ['AND / OR', 'AND finds studies with both terms; OR accepts either one.'],
-          ],
-        },
         {
           type: 'p',
           text: 'Google Scholar covers many subjects and is good for a first look; PsycINFO goes deeper into psychology research. Start broad, then narrow. At this stage you are collecting, not judging — that comes in the next stage.',
@@ -68,6 +57,16 @@ export const PLAN_SECTIONS: SectionContent[] = [
           type: 'p',
           text: [{ b: 'Combining terms: ' }, 'use OR inside brackets to catch related wording, for example “sleep duration” AND (“memory recall” OR “memory consolidation”).'],
         },
+        {
+          type: 'glossary',
+          label: 'Terms in this section',
+          items: [
+            ['Database', 'A searchable collection of academic articles.'],
+            ['PsycINFO', 'A psychology database, usually free through your university library.'],
+            ['Peer-reviewed', 'Checked by other researchers before a journal published it.'],
+            ['AND / OR', 'AND finds studies with both terms; OR accepts either one.'],
+          ],
+        },
       ],
     },
   },
@@ -79,7 +78,7 @@ export const PLAN_SECTIONS: SectionContent[] = [
       summary: [
         {
           type: 'p',
-          text: 'Read the short summary of each study and keep only those that look at students and measure both sleep and memory. Mark each one “fits” or “doesn’t fit” — about a minute per study.',
+          text: 'Keep only studies on students that measure both sleep and memory.',
         },
         { type: 'flow', label: 'Three checks per study', steps: ['Who was studied?', 'Sleep and memory measured?', 'Peer-reviewed?'] },
       ],
@@ -96,15 +95,6 @@ export const PLAN_SECTIONS: SectionContent[] = [
         { type: 'p', text: [{ b: 'Example: ' }, 'A study of 120 university students that measured nightly sleep and word-recall scores is a strong fit.'] },
       ],
       detailed: [
-        {
-          type: 'glossary',
-          label: 'Terms in this section',
-          items: [
-            ['Abstract', 'The one-paragraph summary at the top of a study.'],
-            ['Peer-reviewed', 'Checked by other researchers before a journal published it.'],
-            ['Review', 'An article that summarises many earlier studies instead of running a new one.'],
-          ],
-        },
         {
           type: 'p',
           text: 'An abstract tells you who was studied, what was measured, and the main finding, so you can judge a study in about a minute. Being strict here saves time later.',
@@ -123,6 +113,15 @@ export const PLAN_SECTIONS: SectionContent[] = [
           text: 'If fewer than five studies fit, go back to the first stage with broader terms such as “sleep quality” or “learning.” This is a normal part of searching, not a sign you did it wrong.',
         },
         { type: 'p', text: [{ b: 'Example: ' }, 'A study of 120 university students that measured nightly sleep and word-recall scores is a strong fit.'] },
+        {
+          type: 'glossary',
+          label: 'Terms in this section',
+          items: [
+            ['Abstract', 'The one-paragraph summary at the top of a study.'],
+            ['Peer-reviewed', 'Checked by other researchers before a journal published it.'],
+            ['Review', 'An article that summarises many earlier studies instead of running a new one.'],
+          ],
+        },
       ],
     },
   },
@@ -134,7 +133,7 @@ export const PLAN_SECTIONS: SectionContent[] = [
       summary: [
         {
           type: 'p',
-          text: 'Keep the five studies that fit best, each with one sentence on what it found and why it helps. Start a table with three columns: citation, what it found, and why it fits.',
+          text: 'Keep the best five, each with one line on why it fits.',
         },
         {
           type: 'table',
@@ -144,14 +143,9 @@ export const PLAN_SECTIONS: SectionContent[] = [
         },
       ],
       standard: [
-        { type: 'p', text: 'Choosing five strong studies is easier when you can compare them side by side.' },
         {
-          type: 'ol',
-          items: [
-            'Rank the studies you marked “fits,” from most to least relevant.',
-            'Keep the top five.',
-            'Write one line for each: what the study found and why it helps your topic.',
-          ],
+          type: 'p',
+          text: 'Put the studies you marked “fits” in order, from most to least relevant, and keep the top five. For each one, write a single line: what the study found and why it helps your topic. Comparing them side by side makes the choice easier.',
         },
         {
           type: 'p',
@@ -159,15 +153,6 @@ export const PLAN_SECTIONS: SectionContent[] = [
         },
       ],
       detailed: [
-        {
-          type: 'glossary',
-          label: 'Terms in this section',
-          items: [
-            ['Citation', 'The authors, year, title, and journal needed to find a source again.'],
-            ['Citation style', 'The format your course uses for citations, such as APA.'],
-            ['Reference list', 'The list of all sources at the end of your paper.'],
-          ],
-        },
         {
           type: 'p',
           text: 'Choosing five strong studies is easier when you can compare them side by side. A short note now saves rereading later, and saving the citation now saves time when you write your reference list.',
@@ -191,6 +176,15 @@ export const PLAN_SECTIONS: SectionContent[] = [
         {
           type: 'p',
           text: [{ b: 'Example note: ' }, 'Students who slept less than six hours recalled fewer words — supports a link between sleep duration and memory.'],
+        },
+        {
+          type: 'glossary',
+          label: 'Terms in this section',
+          items: [
+            ['Citation', 'The authors, year, title, and journal needed to find a source again.'],
+            ['Citation style', 'The format your course uses for citations, such as APA.'],
+            ['Reference list', 'The list of all sources at the end of your paper.'],
+          ],
         },
       ],
     },

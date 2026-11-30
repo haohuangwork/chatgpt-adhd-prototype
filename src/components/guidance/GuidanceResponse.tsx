@@ -11,7 +11,7 @@ import { cx } from '../../lib/hooks'
 /**
  * B2 + B1 — Adjustable Guidance.
  * Overview first: three collapsible sections with meaningful previews. Inside an opened section the
- * student picks Standard / Summary / Detailed for that section only.
+ * student picks Summary / Standard / Detailed for that section only.
  */
 export function GuidanceResponse() {
   const { state, actions } = useConversation()
